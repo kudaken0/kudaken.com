@@ -14,10 +14,11 @@ interface Props {
   path?: string;           // canonical のパス(/works/ など)
   bodyClass?: string;
   home?: boolean;          // トップページか(メニューのリンク先が変わる)
-  current?: 'works';
+  current?: 'works' | '3d';
+  footer?: boolean;        // 3D のページなど、画面いっぱいのページでは出さない
   bare?: boolean;          // 404 など: ローディング・ヘッダー・メニュー・フッターを出さない
 }
-const { title, description, ogDescription, path = '/', bodyClass = '', home = false, current, bare = false } = Astro.props;
+const { title, description, ogDescription, path = '/', bodyClass = '', home = false, current, bare = false, footer = true } = Astro.props;
 const url = new URL(path, 'https://kudaken.com').href;
 ---
 <!DOCTYPE html>
@@ -53,7 +54,7 @@ const url = new URL(path, 'https://kudaken.com').href;
 
   <slot />
 
-  {!bare && <Footer />}
+  {!bare && footer && <Footer />}
   <slot name="after" />
 
   {!bare && <script src="../scripts/main.js"></script>}

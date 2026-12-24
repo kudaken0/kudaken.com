@@ -1,0 +1,76 @@
+---
+import { getImage } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import { works } from '../../data/works.js';
+
+// 空間に浮かべるもの。作品の画像は WebP にしてから渡す
+const spaceWorks = await Promise.all(works.map(async work => ({
+  name: work.name,
+  title: work.title,
+  category: work.category,
+  description: work.description,
+  links: work.links,
+  src: (await getImage({ src: work.image, width: 960, format: 'webp' })).src,
+})));
+const spaceLinks = [
+  { num: 'II', name: 'WORKS', href: '/works/' },
+  { num: 'III', name: 'PROFILE', href: '/#profile' },
+  { num: 'IV', name: 'LINK', href: '/#link' },
+  { num: 'V', name: 'BLOG', href: 'https://blog.kudaken.com' },
+  { num: 'VI', name: 'CONTACT', href: '/#contact' },
+];
+const data = JSON.stringify({ works: spaceWorks, links: spaceLinks.map(({ num, name }) => ({ num, name })) });
+---
+<Base
+  title="3D | Kudaken"
+  description="くだけんのサイトの 3D 版。K のロゴと作品のまわりを、ドラッグでぐるぐる回れます。"
+  path="/3d/"
+  bodyClass="page-3d"
+  current="3d"
+  footer={false}
+>
+  <main id="main" class="space" data-space={data} data-lenis-prevent>
+    <h1 class="visually-hidden">KUDAKEN 3D</h1>
+    <div class="space__gl" data-space-gl></div>
+
+    <div class="space__ui">
+      <div class="space__about">
+        <p class="box">3D MODE</p>
+        <p class="space__hint">
+          <span class="space__hint--mouse">DRAG TO ROTATE / SCROLL TO ZOOM / CLICK TO OPEN</span>
+          <span class="space__hint--touch">SWIPE / PINCH / TAP</span>
+        </p>
+      </div>
+      <a class="btn btn--ghost space__exit" href="/">EXIT 3D <span class="btn__arrow" aria-hidden="true">→</span></a>
+    </div>
+
+    <!-- 空間に浮かんでいる名前と同じリンク(キーボードや読み上げでも行けるように。押されたらここをクリックする) -->
+    <nav class="visually-hidden" aria-label="3D の空間にあるリンク">
+      <ul>
+        {spaceLinks.map(link => <li><a href={link.href} data-space-link>{link.name}</a></li>)}
+      </ul>
+    </nav>
+
+    <p class="space__tip box" data-tip hidden aria-hidden="true"></p>
+
+    <aside class="space__card" data-card hidden aria-label="作品の説明">
+      <button type="button" class="space__close" data-card-close aria-label="閉じる">×</button>
+      <p class="space__card-meta"><span class="num" data-card-num></span><span data-card-cat></span></p>
+      <h2 class="space__card-title" data-card-title></h2>
+      <p class="space__card-desc" data-card-desc></p>
+      <div class="space__card-links" data-card-links></div>
+    </aside>
+
+    <div class="space__fallback">
+      <p>この端末では 3D を表示できませんでした。</p>
+      <div class="space__fallback-links">
+        <a class="btn btn--light" href="/works/">WORKS <span class="btn__arrow" aria-hidden="true">→</span></a>
+        <a class="btn btn--ghost" href="/">HOME <span class="btn__arrow" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </main>
+</Base>
+
+<script>
+  import '../../scripts/space.js';
+</script>

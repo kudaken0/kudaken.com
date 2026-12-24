@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import mark from '../assets/kudaken-icon.png';
 import { social } from '../data/works.js';
 
-interface Props { home: boolean; current?: 'works' }
+interface Props { home: boolean; current?: 'works' | '3d' }
 const { home, current } = Astro.props;
 // トップでは同じページの中へ、ほかのページからはトップの見出しへ
 const top = (hash: string) => (home ? `#${hash}` : `/#${hash}`);
@@ -14,6 +14,7 @@ const items = [
   { num: 'IV', name: 'LINK', sub: 'SNS & more', href: top('link') },
   { num: 'V', name: 'BLOG', sub: 'blog.kudaken.com', href: 'https://blog.kudaken.com' },
   { num: 'VI', name: 'CONTACT', sub: 'Mail', href: top('contact') },
+  { num: 'VII', name: '3D', sub: 'Play in 3D', href: '/3d/', current: current === '3d' },
 ];
 ---
 <nav class="menu" id="menu" aria-label="メインメニュー" aria-hidden="true" inert data-lenis-prevent>

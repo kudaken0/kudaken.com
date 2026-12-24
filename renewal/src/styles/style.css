@@ -1039,6 +1039,7 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
 .menu.is-open .menu__list li:nth-child(4) { transition-delay: 0.35s; }
 .menu.is-open .menu__list li:nth-child(5) { transition-delay: 0.40s; }
 .menu.is-open .menu__list li:nth-child(6) { transition-delay: 0.45s; }
+.menu.is-open .menu__list li:nth-child(7) { transition-delay: 0.50s; }
 .menu__list a {
   display: flex;
   align-items: baseline;
@@ -1137,6 +1138,129 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
   .work__track { animation: none; }
   /* K を通り抜ける動きはしないので、通り抜ける距離を取らない(画面1枚ぶん止まってから、次がかぶさる) */
   .hero { height: 200vh; height: 200svh; }
+}
+
+/* ---------- 3D のページ(/3d/) ---------- */
+/* 画面いっぱいの空間。ページはスクロールしない */
+.page-3d { overflow: hidden; height: 100vh; height: 100svh; }
+.space {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse 80% 70% at 50% 45%, #10183a 0%, #07080f 55%, #000 100%);
+}
+.space__gl { position: absolute; inset: 0; }
+/* ほかのページ用の「#main の中身に不透明な背景を塗る」決まりを、ここでは外す(後ろのグラデーションを見せる) */
+.space__gl, .space__ui, .space__fallback { background-color: transparent; }
+.space__gl canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.space__gl canvas:active { cursor: grabbing; }
+.space__gl.is-pointer canvas { cursor: pointer; }
+.space__ui {
+  position: absolute;
+  left: var(--pad);
+  right: var(--pad);
+  bottom: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+}
+.space__ui > * { pointer-events: auto; }
+.space__about { display: grid; gap: 12px; justify-items: start; }
+.space__hint {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .2em;
+  color: var(--mute);
+}
+.space__hint--touch { display: none; }
+@media (hover: none) {
+  .space__hint--mouse { display: none; }
+  .space__hint--touch { display: inline; }
+}
+/* カーソルについてくる小さな札 */
+.space__tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  margin: 0;
+  pointer-events: none;
+  background: rgba(17, 17, 20, .75);
+  white-space: nowrap;
+}
+.space__tip[hidden] { display: none; }
+/* 作品の説明のカード */
+.space__card {
+  position: absolute;
+  left: var(--pad);
+  top: 50%;
+  z-index: 4;
+  width: min(420px, calc(100% - var(--pad) * 2));
+  max-height: calc(100% - 200px);
+  overflow-y: auto;
+  padding: 32px 28px 28px;
+  background: rgba(10, 12, 20, .82);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line-d);
+  opacity: 0;
+  translate: -16px -50%;
+  transition: opacity .3s, translate .45s var(--ease-out);
+}
+.space__card.is-open { opacity: 1; translate: 0 -50%; }
+.space__card[hidden] { display: none; }
+.space__close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--white);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.space__close:focus-visible { outline: 2px solid var(--white); }
+.space__card-meta { display: flex; gap: 14px; margin: 0 0 10px; font-size: 12px; color: var(--mute); }
+.space__card-title { margin: 0 0 12px; font-family: var(--display); font-size: clamp(26px, 3vw, 36px); line-height: 1.1; }
+.space__card-desc { margin: 0 0 20px; font-size: 14px; line-height: 1.85; }
+.space__card-links { display: flex; flex-wrap: wrap; gap: 10px; }
+/* WebGL が使えないとき */
+.space__fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding: var(--pad);
+  text-align: center;
+}
+.space.is-fallback .space__fallback { display: grid; }
+.space.is-fallback .space__gl, .space.is-fallback .space__ui { display: none; }
+.space__fallback-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+@media (max-width: 640px) {
+  .space__ui { bottom: 28px; }
+  .space__exit { margin-left: auto; }
+  /* スマホのカードは下から出す */
+  .space__card { top: auto; bottom: 96px; translate: 0 16px; max-height: 60%; }
+  .space__card.is-open { translate: 0 0; }
 }
 
 /* ---------- Works ページ ---------- */
