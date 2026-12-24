@@ -848,69 +848,43 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
   margin-top: 40px;
   color: #c8c8cf;
 }
-.contact__mail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 20px 28px;
-  margin-top: 20px;
+/* お問い合わせフォーム: 名前とメールは横に2つ、内容は全幅。線だけの入力欄 */
+.contact__form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 32px;
+  max-width: 880px;
+  margin-top: 40px;
 }
-.contact__address {
+.field { display: grid; gap: 10px; }
+.field--wide { grid-column: 1 / -1; }
+.field__label {
   font-family: var(--display);
+  font-size: 12px;
   font-weight: 700;
-  font-size: clamp(28px, 5.6vw, 76px);
-  line-height: 1.1;
-  letter-spacing: -.02em;
-  text-decoration: none;
-  background: linear-gradient(var(--hover-text), var(--hover-text)) left bottom / 0 4px no-repeat;
-  transition: background-size .3s var(--ease-out);
+  letter-spacing: .2em;
 }
-.contact__address:focus-visible { background-size: 100% 4px; }
-.copy__status {
-  min-height: 1.9em;
-  margin-top: 14px;
-  font-size: 13px;
-  color: var(--blue-3);
-}
-
-/* メールアドレスを出す前の確認(自作の CAPTCHA)。動いているときだけ見える 4 文字を読む */
-.contact__result { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; }
-.contact__result[hidden], .captcha[hidden], [data-reveal][hidden] { display: none; }
-.captcha {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 28px 40px;
-}
-/* 点を1つずつくっきり見せる(ぼかすと動きが見えにくくなる) */
-.captcha__screen {
-  display: block;
-  width: min(368px, 100%);
-  height: auto;
-  aspect-ratio: 184 / 56;
-  image-rendering: pixelated;
-  box-shadow: 0 0 0 1px var(--line-d);
-  background: #0b0f18;
-}
-.captcha__input {
+.field__label span { margin-left: .8em; font-family: var(--text); font-weight: 400; letter-spacing: .05em; color: var(--mute); }
+.field__input {
   width: 100%;
-  margin: 6px 0;
-  padding: 10px 14px;
-  font: 700 22px/1.2 var(--display);
-  letter-spacing: .3em;
-  text-transform: uppercase;
+  padding: 12px 0;
+  font: inherit;
+  font-size: 16px; /* iPhone で、押したときに画面が拡大されないように 16px 以上 */
   color: var(--white);
   background: transparent;
-  border: 1px solid var(--line-d);
+  border: 0;
+  border-bottom: 1px solid var(--line-d);
   border-radius: 0;
+  transition: border-color .2s;
 }
-.captcha__input:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
-.captcha__side { display: grid; gap: 10px; max-width: 340px; }
-.captcha__q { margin: 0; font-weight: 700; }
-.captcha__hint { margin: 0; font-size: 13px; color: var(--mute); }
-.captcha__actions { display: flex; gap: 12px; flex-wrap: wrap; }
-.captcha__status { min-height: 1.6em; margin: 0; font-size: 13px; color: var(--blue-3); }
-.contact__alt { margin-top: 6px; font-size: 13px; color: var(--mute); }
+textarea.field__input { resize: vertical; min-height: 9em; line-height: 1.8; }
+.field__input:focus { outline: none; border-bottom-color: var(--white); }
+.field__input:focus-visible { outline: 2px solid var(--white); outline-offset: 4px; }
+.contact__trap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.contact__send { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+.contact__send .btn:disabled { opacity: .5; cursor: progress; }
+.contact__status { min-height: 1.6em; margin: 0; font-size: 13px; color: var(--blue-3); }
+.contact__alt { margin-top: 28px; font-size: 13px; color: var(--mute); }
 .contact__alt a { color: inherit; }
 
 /* ---------- Footer ---------- */
@@ -1086,6 +1060,7 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
 }
 
 @media (max-width: 640px) {
+  .contact__form { grid-template-columns: 1fr; }
   .site-header { padding: 20px var(--pad); }
   .logo__mark { height: 34px; }
   .menu-btn { font-size: 18px; }
@@ -1122,7 +1097,6 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
   .links__list a:hover::before { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
   .links__list a:hover .links__name { transform: translateX(16px); }
   .links__list a:hover .links__sub { color: var(--white); }
-  .contact__address:hover { background-size: 100% 4px; }
   .menu__visual:has(+ .menu__list a:hover) img { filter: none; }
   .menu__list a:hover .menu__name { transform: translateX(12px); color: var(--hover-text); }
   .work-item:hover .work-item__img img { transform: scale(1.04); }

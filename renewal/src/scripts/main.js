@@ -456,164 +456,57 @@ import { initMotion } from './motion.js';
     update();
   }
 
-  // メールアドレスを出す前の確認(自作の CAPTCHA。サーバー側は worker/index.js)。
-  // 全コマを縦に並べた画像と暗号化した札をもらい、コマを 30 コマ/秒で順に描いて動かす。
-  // 1コマだけでは雑音にしか見えず、動いているときだけ文字が見える。読んだ 4 文字を答える。
-  // 答えるまでのあいだに、ブラウザで小さな計算(proof of work)を済ませておく
+  // お問い合わせフォーム。SSGform へ、ページを移らずに送る(Ajax)。
+  // SSGform は X-Requested-With: XMLHttpRequest が付いた送信を Ajax と見て、うまくいくと 200 を返す。
+  // 送れなかったときに備えて、ページを移る普通の送信にも切り替えられるようにしておく
   function initContact() {
-    const root = document.querySelector('[data-contact]');
-    if (!root) return;
-    const reveal = root.querySelector('[data-reveal]');
-    const box = root.querySelector('[data-captcha]');
-    const screen = root.querySelector('[data-captcha-screen]');
-    const input = root.querySelector('[data-captcha-input]');
-    const check = root.querySelector('[data-check]');
-    const renew = root.querySelector('[data-renew]');
-    const status = root.querySelector('[data-captcha-status]');
-    const result = root.querySelector('[data-result]');
-    const address = root.querySelector('[data-address]');
-    const copy = root.querySelector('.copy');
-    const ctx = screen.getContext('2d');
+    const form = document.querySelector('[data-contact]');
+    if (!form) return;
+    const status = form.querySelector('[data-contact-status]');
+    const send = form.querySelector('[data-send]');
+    const say = text => { status.textContent = text; };
+    let sending = false;
 
-    let token = '';
-    let work = null;     // proof of work の答え(Promise)
-    let busy = false;
-    let sprite = null;   // 全コマの画像
-    let spec = null;     // { width, height, frames, fps }
-    let raf = 0;
-    let start = 0;
-
-    const show = email => {
-      stopPlay();
-      box.hidden = true;
-      reveal.hidden = true;
-      address.textContent = email;
-      address.href = 'mailto:' + email;
-      copy.dataset.copy = email;
-      result.hidden = false;
-      // 同じタブで見ているあいだは、もう一度解かなくてよいようにする
-      try { sessionStorage.setItem('kd-mail', email); } catch (e) {}
-    };
-    try { const saved = sessionStorage.getItem('kd-mail'); if (saved) show(saved); } catch (e) {}
-
-    // コマを時間に合わせて描く(画面の書き換えの速さが 60 でも 120 でも、同じ速さで流れる)
-    const draw = now => {
-      raf = requestAnimationFrame(draw);
-      if (!sprite || document.hidden) return;
-      const f = Math.floor(((now - start) / 1000) * spec.fps) % spec.frames;
-      ctx.drawImage(sprite, 0, f * spec.height, spec.width, spec.height, 0, 0, spec.width, spec.height);
-    };
-    const play = () => { if (!raf) { start = performance.now(); raf = requestAnimationFrame(draw); } };
-    function stopPlay() { cancelAnimationFrame(raf); raf = 0; }
-
-    // after: 問題を出したあとに残しておく文(まちがえたときの知らせを、次の問題でも見えるように)
-    async function load(after = '') {
-      busy = true;
-      status.textContent = after || '問題を読み込んでいます…';
-      check.disabled = true;
-      input.value = '';
-      try {
-        const res = await fetch('/api/captcha', { cache: 'no-store' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'error');
-        const img = new Image();
-        img.src = data.image;
-        await img.decode();
-        token = data.token;
-        sprite = img;
-        spec = data;
-        screen.width = data.width;
-        screen.height = data.height;
-        ctx.imageSmoothingEnabled = false;
-        play();
-        work = solveWork(token, data.bits);
-        status.textContent = after;
-        check.disabled = false;
-      } catch (err) {
-        status.textContent = err.message === 'too_many'
-          ? '短い時間に何度も試されたため、しばらくしてからもう一度お試しください。'
-          : '問題を読み込めませんでした。もう一度お試しください。';
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (sending) return;
+      // 入力の確かめ(ブラウザの標準の吹き出しを出す)
+      if (!form.reportValidity()) return;
+      if (!form.getAttribute('action')) {
+        say('ただいまフォームを準備しています。X の DM からご連絡ください。');
+        return;
       }
-      busy = false;
-    }
-
-    reveal.addEventListener('click', () => {
-      box.hidden = false;
-      reveal.hidden = true;
-      load();
-    });
-    renew.addEventListener('click', () => { if (!busy) load(); });
-    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) check.click(); });
-
-    check.addEventListener('click', async () => {
-      if (busy || !token) return;
-      const answer = input.value.trim();
-      if (!answer) { status.textContent = '見えた文字を入力してください。'; input.focus(); return; }
-      busy = true;
-      check.disabled = true;
-      status.textContent = '確かめています…';
-      try {
-        const nonce = await work;
-        const res = await fetch('/api/captcha', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ token, answer, nonce }),
-        });
-        const data = await res.json();
-        if (data.ok && data.email) {
-          status.textContent = '';
-          show(data.email);
-          busy = false;
-          return;
-        }
-        if (data.error === 'too_many') throw new Error('too_many');
-        status.textContent = '正しくありませんでした。新しい問題でもう一度お試しください。';
-        input.focus();
-      } catch (err) {
-        status.textContent = err.message === 'too_many'
-          ? '短い時間に何度も試されたため、しばらくしてからもう一度お試しください。'
-          : '確かめられませんでした。もう一度お試しください。';
+      const data = new FormData(form);
+      if (window.turnstile && form.querySelector('.cf-turnstile') && !data.get('cf-turnstile-response')) {
+        say('「人間であることを確認します」のチェックを済ませてから送ってください。');
+        return;
       }
-      busy = false;
-      token = '';
-      // 札は1回しか使えないので、次の問題を出す
-      const msg = status.textContent;
-      setTimeout(() => load(msg), 1200);
-    });
-  }
-
-  // proof of work: SHA-256(token + ":" + nonce) の先頭 bits ビットがゼロになる nonce を探す
-  async function solveWork(token, bits) {
-    const enc = new TextEncoder();
-    for (let n = 0; ; n++) {
-      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token + ':' + n)));
-      let left = bits, ok = true;
-      for (let i = 0; left > 0; i++) {
-        if (left >= 8) { if (hash[i] !== 0) { ok = false; break; } left -= 8; }
-        else { if (hash[i] >> (8 - left) !== 0) ok = false; left = 0; }
-      }
-      if (ok) return String(n);
-    }
-  }
-
-  function initCopy() {
-    const button = document.querySelector('.copy');
-    const status = document.querySelector('.copy__status');
-    if (!button || !status) return;
-    if (!navigator.clipboard) {
-      button.hidden = true;
-      return;
-    }
-    let timer;
-    button.addEventListener('click', async () => {
+      sending = true;
+      send.disabled = true;
+      say('送っています…');
+      let res;
       try {
-        await navigator.clipboard.writeText(button.dataset.copy);
-        status.textContent = 'メールアドレスをコピーしました。';
+        res = await fetch(form.action, { method: 'POST', body: data, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
       } catch {
-        status.textContent = 'コピーできませんでした。';
+        // Ajax で送れない(通信の制限など)ときは、ページを移る普通の送信に切り替える
+        HTMLFormElement.prototype.submit.call(form);
+        return;
       }
-      clearTimeout(timer);
-      timer = setTimeout(() => { status.textContent = ''; }, 3000);
+      sending = false;
+      send.disabled = false;
+      if (window.turnstile && form.querySelector('.cf-turnstile')) window.turnstile.reset();
+      if (res.status === 200) {
+        form.reset();
+        say('送りました。ありがとうございます。内容を確かめて、お返事いたします。');
+      } else if (res.status === 204) {
+        say('確認がうまくいきませんでした。もう一度チェックしてから送ってください。');
+      } else if (res.status === 402) {
+        say('今月の受付の上限に達したため、送れませんでした。X の DM からご連絡ください。');
+      } else if (res.status === 422) {
+        say('この内容では送れませんでした。内容を見直して、もう一度お試しください。');
+      } else {
+        say('送れませんでした。時間をおいてもう一度お試しいただくか、X の DM からご連絡ください。');
+      }
     });
   }
 
@@ -696,7 +589,6 @@ import { initMotion } from './motion.js';
     initMotion();
     initVideo();
     initContact();
-    initCopy();
     initYear();
   }
 

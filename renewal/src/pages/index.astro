@@ -15,6 +15,8 @@ const links = [
   { name: 'OTHER', sub: 'link.kudaken.com', href: 'https://link.kudaken.com/' },
 ];
 const first = works[0];
+import { SSGFORM_ID, TURNSTILE_SITEKEY } from '../data/contact.js';
+const formAction = SSGFORM_ID ? `https://ssgform.com/s/${SSGFORM_ID}` : undefined;
 ---
 <Base
   title="Kudaken | Official Website"
@@ -146,30 +148,34 @@ const first = works[0];
     <section class="contact" id="contact" aria-labelledby="contact-title">
       <p class="side-label">CONTACT</p>
       <h2 class="heading" id="contact-title">CONTACT</h2>
-      <p class="contact__lead">ご連絡はメールでお願いいたします。bot 対策のため、かんたんな確認のあとにメールアドレスを表示します。</p>
-      <!-- メールアドレスはページに書かない。CAPTCHA に正解すると、サーバー(worker/index.js)から返ってくる -->
-      <div class="contact__mail" data-contact>
-        <button type="button" class="btn btn--light" data-reveal>SHOW EMAIL <span class="btn__arrow" aria-hidden="true">→</span></button>
-        <div class="captcha" data-captcha hidden>
-          <canvas class="captcha__screen" data-captcha-screen width="184" height="56" role="img" aria-label="動いている点の中に、4 文字の英数字が浮かんでいます"></canvas>
-          <div class="captcha__side">
-            <p class="captcha__q">点の流れの中に浮かぶ 4 文字を入力してください。</p>
-            <p class="captcha__hint">上へ流れる点が文字の形をしています。止まった画面では読めないように作っています。大文字・小文字はどちらでも大丈夫です。</p>
-            <input class="captcha__input" data-captcha-input type="text" inputmode="text" maxlength="8" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="見えた 4 文字">
-            <div class="captcha__actions">
-              <button type="button" class="btn btn--light" data-check>CHECK <span class="btn__arrow" aria-hidden="true">→</span></button>
-              <button type="button" class="btn btn--ghost" data-renew>NEW <span class="btn__arrow" aria-hidden="true">↻</span></button>
-            </div>
-            <p class="captcha__status" data-captcha-status role="status" aria-live="polite"></p>
-          </div>
+      <p class="contact__lead">お仕事のご相談やご連絡は、下のフォームからお送りください。</p>
+      <!-- 送り先は SSGform(静的なサイトから送れるフォームのサービス)。設定は src/data/contact.js -->
+      <form class="contact__mail contact__form" data-contact action={formAction} method="post" novalidate>
+        <div class="field">
+          <label class="field__label" for="cf-name">NAME <span>お名前</span></label>
+          <input class="field__input" id="cf-name" name="お名前" type="text" autocomplete="name" required maxlength="100">
         </div>
-        <div class="contact__result" data-result hidden>
-          <a class="contact__address" data-address></a>
-          <button type="button" class="btn btn--light copy">COPY <span class="btn__arrow" aria-hidden="true">→</span></button>
+        <div class="field">
+          <label class="field__label" for="cf-email">EMAIL <span>メールアドレス</span></label>
+          <!-- name を email にすると、届いたメールに「返信」したときの宛先になる -->
+          <input class="field__input" id="cf-email" name="email" type="email" autocomplete="email" required maxlength="200">
         </div>
-      </div>
-      <p class="copy__status" role="status" aria-live="polite"></p>
-      <p class="contact__alt">画像が見えにくい方や、動く画面が苦手な方は、<a href="https://x.com/kudaken0" rel="noopener">X</a> の DM からご連絡ください。</p>
+        <div class="field field--wide">
+          <label class="field__label" for="cf-message">MESSAGE <span>内容</span></label>
+          <textarea class="field__input" id="cf-message" name="お問い合わせ内容" rows="6" required maxlength="5000"></textarea>
+        </div>
+        <!-- bot よけの罠(人には見えない欄。ここに何か入っていると SSGform が迷惑な送信として扱う) -->
+        <div class="contact__trap" aria-hidden="true">
+          <label>この欄は空のままにしてください <input type="text" name="wana" tabindex="-1" autocomplete="off"></label>
+        </div>
+        {TURNSTILE_SITEKEY && <div class="cf-turnstile field--wide" data-sitekey={TURNSTILE_SITEKEY} data-theme="dark" data-language="ja"></div>}
+        {TURNSTILE_SITEKEY && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+        <div class="contact__send field--wide">
+          <button type="submit" class="btn btn--light" data-send>SEND <span class="btn__arrow" aria-hidden="true">→</span></button>
+          <p class="contact__status" data-contact-status role="status" aria-live="polite"></p>
+        </div>
+      </form>
+      <p class="contact__alt">フォームが使えないときは、<a href="https://x.com/kudaken0" rel="noopener">X</a> の DM からご連絡ください。</p>
     </section>
   </main>
 
