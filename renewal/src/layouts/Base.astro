@@ -17,8 +17,11 @@ interface Props {
   current?: 'works' | '3d';
   footer?: boolean;        // 3D のページなど、画面いっぱいのページでは出さない
   bare?: boolean;          // 404 など: ローディング・ヘッダー・メニュー・フッターを出さない
+  noindex?: boolean;       // 本番でも検索に出さないページ(送信後のページなど)
 }
-const { title, description, ogDescription, path = '/', bodyClass = '', home = false, current, bare = false, footer = true } = Astro.props;
+const { title, description, ogDescription, path = '/', bodyClass = '', home = false, current, bare = false, footer = true, noindex = false } = Astro.props;
+// テスト用サイトのあいだは、全ページを検索に出さない(本番に出すときに false にする)
+const testSite = true;
 const url = new URL(path, 'https://kudaken.com').href;
 ---
 <!DOCTYPE html>
@@ -26,7 +29,7 @@ const url = new URL(path, 'https://kudaken.com').href;
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="robots" content="noindex, nofollow">
+  {(noindex || testSite) && <meta name="robots" content="noindex, nofollow">}
   <title>{title}</title>
   {description && <meta name="description" content={description}>}
   <link rel="icon" type="image/png" href="/img/favicon.png">

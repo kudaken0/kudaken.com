@@ -497,7 +497,10 @@ import { initMotion } from './motion.js';
       if (window.turnstile && form.querySelector('.cf-turnstile')) window.turnstile.reset();
       if (res.status === 200) {
         form.reset();
-        say('送りました。ありがとうございます。内容を確かめて、お返事いたします。');
+        say('送りました。ありがとうございます。');
+        // 送れたら、お礼のページへ(サイト内の移動なので、ローディングは短く)
+        try { sessionStorage.setItem('kd-nav', '1'); } catch {}
+        location.href = '/thanks/';
       } else if (res.status === 204) {
         say('確認がうまくいきませんでした。もう一度チェックしてから送ってください。');
       } else if (res.status === 402) {

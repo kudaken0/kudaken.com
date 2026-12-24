@@ -1,0 +1,30 @@
+---
+// お問い合わせを送ったあとのページ。フォーム(トップの CONTACT)から送れたら、ここへ移る。
+// SSGform の管理画面の「送信後転送先URL」にも、このページを入れる(Ajax で送れなかったときの普通の送信用)
+import Base from '../../layouts/Base.astro';
+import Divider from '../../components/Divider.astro';
+---
+<Base
+  title="Thanks | Kudaken"
+  description="お問い合わせを受け付けました。"
+  path="/thanks/"
+  bodyClass="page-thanks"
+  noindex
+>
+  <main id="main">
+    <section class="page-hero" aria-labelledby="page-title">
+      <p class="side-label">THANKS</p>
+      <p class="page-hero__count"><b>MESSAGE</b> SENT</p>
+      <h1 class="heading page-hero__title" id="page-title">THANKS</h1>
+      <p class="page-hero__lead">お問い合わせありがとうございます。<br>内容を確かめて、お返事いたします。</p>
+      <p class="page-hero__lead page-thanks__note">数日たっても返事がないときは、お手数ですが <a href="https://x.com/kudaken0" rel="noopener">X</a> の DM からお知らせください。</p>
+      <div class="page-hero__lead page-thanks__links">
+        <a class="btn btn--light" href="/">BACK TO HOME <span class="btn__arrow" aria-hidden="true">→</span></a>
+        <a class="btn btn--ghost" href="/works/">VIEW WORKS <span class="btn__arrow" aria-hidden="true">→</span></a>
+      </div>
+    </section>
+
+    <Divider />
+    <div class="page-thanks__end"></div>
+  </main>
+</Base>

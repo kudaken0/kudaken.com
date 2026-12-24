@@ -1490,6 +1490,10 @@ textarea.field__input { resize: vertical; min-height: 9em; line-height: 1.8; }
   gap: 12px;
   margin-top: 28px;
 }
+.page-thanks__note { font-size: 13px; color: var(--mute); }
+.page-thanks__note a { color: inherit; }
+.page-thanks__links { display: flex; flex-wrap: wrap; gap: 16px 20px; margin-top: 40px; }
+.page-thanks__end { height: clamp(60px, 9vw, 120px); }
 .page-works__back { padding-top: clamp(48px, 7vw, 96px); border-top: 1px solid var(--line-d); }
 
 @media (max-width: 860px) {
