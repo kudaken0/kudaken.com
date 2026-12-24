@@ -1,0 +1,28 @@
+---
+interface Props { home: boolean }
+const { home } = Astro.props;
+---
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="site-header">
+  <a class="logo" href={home ? '#top' : '/'} aria-label="Kudaken トップへ">
+    <!-- 背景なし(透過)の K。白い部分はヘッダーの文字色に合わせて、明るいセクションの上では黒になる -->
+    <svg class="logo__mark" viewBox="150 90 270 320" aria-hidden="true">
+      <defs>
+        <linearGradient id="logo-grad" x1="159" y1="145" x2="411" y2="397" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#0010ff"/>
+          <stop offset=".45" stop-color="#1e8bff"/>
+          <stop offset=".7" stop-color="#00aaff"/>
+          <stop offset="1" stop-color="#5a4dff"/>
+        </linearGradient>
+      </defs>
+      <rect x="160" y="100" width="54" height="307" fill="currentColor"/>
+      <polygon points="313,100 390,100 255,235 178,235" fill="currentColor"/>
+      <polygon class="logo__band" points="159,145 411,397 325,397 159,231" fill="url(#logo-grad)" stroke-width="10" stroke-linejoin="miter"/>
+    </svg>
+  </a>
+  <button type="button" class="menu-btn" aria-controls="menu" aria-expanded="false">
+    <span class="menu-btn__icon" aria-hidden="true"><span></span><span></span></span>
+    <span class="menu-btn__label">MENU</span>
+  </button>
+</header>

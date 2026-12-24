@@ -1,0 +1,52 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import Divider from '../../components/Divider.astro';
+import { works } from '../../data/works.js';
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<Base
+  title="Works | Kudaken"
+  description="くだけんがこれまでに作ったプロジェクト。Chrome 拡張機能や Web アプリなど。"
+  ogDescription="くだけんがこれまでに作ったプロジェクト。"
+  path="/works/"
+  bodyClass="page-works"
+  current="works"
+>
+  <main id="main">
+    <section class="page-hero" aria-labelledby="page-title">
+      <p class="side-label">WORKS</p>
+      <p class="page-hero__count"><b>{pad(works.length)}</b> PROJECTS</p>
+      <h1 class="heading page-hero__title" id="page-title">WORKS</h1>
+      <p class="page-hero__lead">これまでに作ってきたプロジェクトです。Chrome 拡張機能や Web アプリなど。</p>
+    </section>
+
+    <Divider />
+
+    <ol class="work-list">
+      {works.map((work, i) => (
+        <li class="work-item">
+          <figure class="work-item__img">
+            <Image src={work.image} alt={work.alt} widths={[480, 960]} sizes="(max-width: 860px) 100vw, 58vw" format="webp" loading={i === 0 ? 'eager' : 'lazy'} />
+          </figure>
+          <div class="work-item__body">
+            <p class="work-item__meta"><span class="num">{pad(i + 1)}</span><span class="work-item__cat">{work.category}</span></p>
+            <h2 class="work-item__title">{work.name}</h2>
+            <p class="work-item__ja">{work.title}</p>
+            <p class="work-item__desc">{work.description}</p>
+            {work.note && <p class="work-item__note">{work.note}</p>}
+            <div class="work-item__links">
+              {work.links.map((link, j) => (
+                <a class:list={['btn', j === 0 ? 'btn--light' : 'btn--ghost']} href={link.href}>{link.label} <span class="btn__arrow" aria-hidden="true">→</span></a>
+              ))}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <section class="contact page-works__back" aria-label="トップへ戻る">
+      <a class="btn btn--light" href="/">BACK TO HOME <span class="btn__arrow" aria-hidden="true">→</span></a>
+    </section>
+  </main>
+</Base>

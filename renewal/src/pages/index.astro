@@ -1,0 +1,158 @@
+---
+import { Image, getImage } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import Divider from '../components/Divider.astro';
+import { works, social } from '../data/works.js';
+import mark from '../assets/kudaken-icon.png';
+import posterSrc from '../assets/poster.png';
+
+// 動画の再生前に出す画像も WebP にする
+const poster = await getImage({ src: posterSrc, format: 'webp' });
+const roman = ['I', 'II', 'III', 'IV', 'V'];
+const links = [
+  ...social,
+  { name: 'BLOG', sub: 'blog.kudaken.com', href: 'https://blog.kudaken.com' },
+  { name: 'OTHER', sub: 'link.kudaken.com', href: 'https://link.kudaken.com/' },
+];
+const first = works[0];
+---
+<Base
+  title="Kudaken | Official Website"
+  description="くだけんの公式サイト。マルチクリエイターとしてデザイン、動画編集、Web制作を行っています。"
+  ogDescription="くだけんの公式サイト。"
+  home
+>
+  <main id="main">
+    <!-- ページのいちばん上の目印(HOME とロゴのリンク先)。
+         ヒーローの中身は sticky で常に画面の上に貼り付いて見えるため、ヒーローを目印にすると
+         どこにいても「もう一番上にいる」と判定され、戻らなかった -->
+    <div id="top" class="page-top" aria-hidden="true"></div>
+    <!-- HERO: スクロールすると、動画の K を通り抜けて作品の画像が飛んでくる(動きは motion.js) -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero__stage">
+        <div class="hero__frame" aria-hidden="true">
+          <video src="/img/movie.mp4" poster={poster.src} autoplay loop muted playsinline preload="metadata"></video>
+        </div>
+        <!-- 動画の K と同じ位置・大きさに重ねる、ベクターの K(拡大してもぼやけない)。
+             viewBox を動画と同じ 1920×1080 にし、slice で動画の object-fit: cover と同じ切り抜き方にしている -->
+        <svg class="hero__k" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="hero-k-grad" x1="159" y1="145" x2="411" y2="397" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#0010ff"/>
+              <stop offset=".45" stop-color="#1e8bff"/>
+              <stop offset=".7" stop-color="#00aaff"/>
+              <stop offset="1" stop-color="#5a4dff"/>
+            </linearGradient>
+          </defs>
+          <g class="hero__k-zoom">
+            <g transform="translate(766.7 328.6) scale(.744)">
+              <rect x="160" y="100" width="54" height="307" fill="#fff"/>
+              <polygon points="313,100 390,100 255,235 178,235" fill="#fff"/>
+              <polygon points="159,145 411,397 325,397 159,231" fill="url(#hero-k-grad)"/>
+            </g>
+          </g>
+        </svg>
+        <!-- 文字を読みやすくするための暗い幕。動画とベクターの K の両方にかけ、入れ替わりで明るさが変わらないようにする -->
+        <div class="hero__shade" aria-hidden="true"></div>
+        <h1 class="hero__title" id="hero-title"><span>KUDAKEN</span></h1>
+        <!-- K を通り抜けた先の、作品のパネルが螺旋に並んだ 3D のトンネル(WebGL。motion.js が canvas を入れる) -->
+        <div class="hero__gl" aria-hidden="true"></div>
+        <!-- WebGL が使えないときの代わり: 奥から飛んでくる作品の画像(最後の1枚は真ん中で止まる)。
+             WebGL のときも、ここの画像をテクスチャに使う -->
+        <div class="hero__shots" aria-hidden="true">
+          {works.map(work => (
+            <Image class="hero__shot" src={work.image} alt="" widths={[480, 960]} sizes="(max-width: 640px) 70vw, 42vw" format="webp" loading="eager" />
+          ))}
+        </div>
+        <div class="hero__info">
+          <p class="box">MULTI CREATOR</p>
+          <a class="btn btn--light" href="https://blog.kudaken.com">READ BLOG <span class="btn__arrow" aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+
+    <Divider />
+
+    <!-- WORKS -->
+    <section class="works" id="works" aria-labelledby="works-title">
+      <p class="side-label">WORKS</p>
+      <div class="works__head">
+        <h2 class="heading" id="works-title">WORKS</h2>
+        <p class="works__note">作品名にカーソルを合わせると、後ろの画像が切り替わります。</p>
+      </div>
+      <div class="works__stage">
+        <div class="works__visual" aria-hidden="true">
+          <div class="works__frame">
+            {works.map(work => (
+              <Image src={work.image} alt="" widths={[480, 960]} sizes="(max-width: 860px) 100vw, 60vw" format="webp" loading="lazy" />
+            ))}
+            <p class="works__label"><span data-works-cat>{first.category}</span><b data-works-title>{first.title}</b></p>
+          </div>
+        </div>
+        <a class="btn btn--light works__more" href="/works/">VIEW ALL WORKS <span class="btn__arrow" aria-hidden="true">→</span></a>
+        <ul class="works__list">
+          {works.map((work, i) => (
+            <li class="work" data-dir={i % 2 === 0 ? '1' : '-1'} data-cat={work.category} data-title={work.title}>
+              <div class="work__row"><span class="visually-hidden">{work.title}({work.category})</span><span class="work__track" data-name={work.name} aria-hidden="true"></span></div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- PROFILE -->
+    <section class="profile" id="profile" aria-labelledby="profile-title">
+      <p class="side-label">PROFILE</p>
+      <div class="profile__head">
+        <h2 class="heading" id="profile-title">PRO<br>FILE</h2>
+        <a class="btn btn--dark" href="#link">VIEW SNS <span class="btn__arrow" aria-hidden="true">→</span></a>
+      </div>
+      <div class="profile__body">
+        <figure class="profile__photo">
+          <Image src={mark} alt="Kudaken のロゴマーク" widths={[260, 520]} sizes="(max-width: 860px) 70vw, 30vw" format="webp" loading="lazy" />
+        </figure>
+        <div class="profile__text">
+          <p class="profile__name">くだけん</p>
+          <p class="profile__en">KUDAKEN — INDEPENDENT MULTI CREATOR</p>
+          <p class="profile__bio">デザイン、動画編集、ホームページ制作などを手がけるマルチクリエイター。<br>EDMと映画が大好きな人。</p>
+          <ul class="profile__tags" aria-label="担当領域">
+            <li>DESIGN</li>
+            <li>MOVIE</li>
+            <li>WEB</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- LINK -->
+    <section class="links" id="link" aria-labelledby="link-title">
+      <p class="side-label">LINK</p>
+      <h2 class="heading" id="link-title">LINK</h2>
+      <ol class="links__list">
+        {links.map((l, i) => (
+          <li><a href={l.href}><span class="num">{roman[i]}</span><span class="links__name">{l.name}</span><span class="links__sub">{l.sub}</span><span class="links__arrow" aria-hidden="true">→</span></a></li>
+        ))}
+      </ol>
+    </section>
+
+    <Divider />
+
+    <!-- CONTACT -->
+    <section class="contact" id="contact" aria-labelledby="contact-title">
+      <p class="side-label">CONTACT</p>
+      <h2 class="heading" id="contact-title">CONTACT</h2>
+      <p class="contact__lead">ご連絡は以下のメールアドレスまでお願いいたします。</p>
+      <div class="contact__mail">
+        <a class="contact__address" href="mailto:contact@kudaken.com">contact@kudaken.com</a>
+        <button type="button" class="btn btn--light copy" data-copy="contact@kudaken.com">COPY <span class="btn__arrow" aria-hidden="true">→</span></button>
+      </div>
+      <p class="copy__status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <div class="scroll-indicator box" aria-hidden="true" slot="after">
+    <span class="scroll-indicator__line"></span>
+    <span class="scroll-indicator__label">SCROLL DOWN</span>
+    <span class="scroll-indicator__count"><b data-current>01</b> / 05</span>
+  </div>
+</Base>

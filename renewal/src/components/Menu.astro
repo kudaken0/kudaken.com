@@ -1,0 +1,35 @@
+---
+import { Image } from 'astro:assets';
+import mark from '../assets/kudaken-icon.png';
+import { social } from '../data/works.js';
+
+interface Props { home: boolean; current?: 'works' }
+const { home, current } = Astro.props;
+// トップでは同じページの中へ、ほかのページからはトップの見出しへ
+const top = (hash: string) => (home ? `#${hash}` : `/#${hash}`);
+const items = [
+  { num: 'I', name: 'HOME', sub: 'Top', href: home ? '#top' : '/' },
+  { num: 'II', name: 'WORKS', sub: 'Projects', href: '/works/', current: current === 'works' },
+  { num: 'III', name: 'PROFILE', sub: 'About Kudaken', href: top('profile') },
+  { num: 'IV', name: 'LINK', sub: 'SNS & more', href: top('link') },
+  { num: 'V', name: 'BLOG', sub: 'blog.kudaken.com', href: 'https://blog.kudaken.com' },
+  { num: 'VI', name: 'CONTACT', sub: 'Mail', href: top('contact') },
+];
+---
+<nav class="menu" id="menu" aria-label="メインメニュー" aria-hidden="true" inert data-lenis-prevent>
+  <p class="side-label">MENU</p>
+  <div class="menu__inner">
+    <figure class="menu__visual" aria-hidden="true">
+      <Image src={mark} alt="" widths={[260, 520]} sizes="(max-width: 860px) 60vw, 26vw" format="webp" loading="lazy" />
+    </figure>
+    <ol class="menu__list">
+      {items.map(item => (
+        <li><a href={item.href} aria-current={item.current ? 'page' : undefined}><span class="num">{item.num}</span><span class="menu__name">{item.name}</span><span class="menu__sub">{item.sub}</span></a></li>
+      ))}
+    </ol>
+  </div>
+  <ul class="menu__social">
+    {social.map(s => <li><a href={s.href}>{s.name}</a></li>)}
+    <li><a href="https://link.kudaken.com/">OTHER LINKS</a></li>
+  </ul>
+</nav>

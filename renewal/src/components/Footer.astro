@@ -1,0 +1,13 @@
+---
+import { Image } from 'astro:assets';
+import icon from '../assets/icon.webp';
+import { social } from '../data/works.js';
+---
+<footer class="site-footer">
+  <Image src={icon} alt="" width={32} height={32} densities={[1, 2]} />
+  <ul class="site-footer__social">
+    {social.map(s => <li><a href={s.href}>{s.name}</a></li>)}
+    <li><a href="https://blog.kudaken.com">BLOG</a></li>
+  </ul>
+  <p><small>&copy; <span data-year>{new Date().getFullYear()}</span> KUDAKEN</small></p>
+</footer>
