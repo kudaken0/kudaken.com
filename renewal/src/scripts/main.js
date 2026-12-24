@@ -167,11 +167,15 @@ import { initMotion } from './motion.js';
     if (current || indicator) {
       let tops = [];
       let shown = -1;
+      let mailTop = Infinity;
+      const mail = document.querySelector('.contact__mail');
       ScrollTrigger.create({
         start: 0,
         end: 'max',
         onRefresh: self => {
           tops = sections.map(sec => sec.offsetTop);
+          // メールアドレスの欄(CAPTCHA の画像)が画面の下の端まで来たら隠す(左下の表示が画像に重なるため)
+          mailTop = mail ? mail.getBoundingClientRect().top + window.scrollY : Infinity;
           update(self);
         },
         onUpdate: update,
@@ -187,7 +191,7 @@ import { initMotion } from './motion.js';
             current.textContent = String(index + 1).padStart(2, '0');
           }
         }
-        if (indicator) indicator.classList.toggle('is-hidden', y >= ScrollTrigger.maxScroll(window) - 40);
+        if (indicator) indicator.classList.toggle('is-hidden', y >= ScrollTrigger.maxScroll(window) - 40 || y + window.innerHeight - 20 > mailTop);
       }
     }
   }
@@ -452,6 +456,153 @@ import { initMotion } from './motion.js';
     update();
   }
 
+  // メールアドレスを出す前の確認(自作の CAPTCHA。サーバー側は worker/index.js)。
+  // 問題の画像と暗号化した札をもらい、K がまっすぐ立つように回して答える。
+  // 答えるまでのあいだに、ブラウザで小さな計算(proof of work)を済ませておく
+  function initContact() {
+    const root = document.querySelector('[data-contact]');
+    if (!root) return;
+    const reveal = root.querySelector('[data-reveal]');
+    const box = root.querySelector('[data-captcha]');
+    const img = root.querySelector('[data-captcha-img]');
+    const dial = root.querySelector('[data-dial]');
+    const range = root.querySelector('[data-captcha-range]');
+    const check = root.querySelector('[data-check]');
+    const renew = root.querySelector('[data-renew]');
+    const status = root.querySelector('[data-captcha-status]');
+    const result = root.querySelector('[data-result]');
+    const address = root.querySelector('[data-address]');
+    const copy = root.querySelector('.copy');
+
+    let token = '';
+    let work = null;     // proof of work の答え(Promise)
+    let trace = [];      // [経過ミリ秒, 角度]
+    let t0 = 0;
+    let rotation = 0;
+    let busy = false;
+
+    const show = email => {
+      box.hidden = true;
+      reveal.hidden = true;
+      address.textContent = email;
+      address.href = 'mailto:' + email;
+      copy.dataset.copy = email;
+      result.hidden = false;
+      // 同じタブで見ているあいだは、もう一度解かなくてよいようにする
+      try { sessionStorage.setItem('kd-mail', email); } catch (e) {}
+    };
+    try { const saved = sessionStorage.getItem('kd-mail'); if (saved) show(saved); } catch (e) {}
+
+    const setRotation = (deg, record = true) => {
+      rotation = Math.max(-180, Math.min(180, Math.round(deg)));
+      range.value = String(rotation);
+      img.style.transform = `rotate(${rotation}deg)`;
+      if (record) trace.push([Math.round(performance.now() - t0), rotation]);
+    };
+
+    async function load() {
+      busy = true;
+      status.textContent = '問題を読み込んでいます…';
+      check.disabled = true;
+      try {
+        const res = await fetch('/api/captcha', { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'error');
+        token = data.token;
+        img.src = data.image;
+        trace = [];
+        t0 = performance.now();
+        setRotation(0, false);
+        work = solveWork(token, data.bits);
+        status.textContent = '';
+        check.disabled = false;
+      } catch (err) {
+        status.textContent = err.message === 'too_many'
+          ? '短い時間に何度も試されたため、しばらくしてからもう一度お試しください。'
+          : '問題を読み込めませんでした。もう一度お試しください。';
+      }
+      busy = false;
+    }
+
+    reveal.addEventListener('click', () => {
+      box.hidden = false;
+      reveal.hidden = true;
+      load();
+    });
+    renew.addEventListener('click', () => { if (!busy) load(); });
+    range.addEventListener('input', () => setRotation(Number(range.value)));
+
+    // 画像をドラッグして回す(中心からの角度の変化を足していく)
+    let dragging = false;
+    let lastAngle = 0;
+    const angleAt = e => {
+      const r = dial.getBoundingClientRect();
+      return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+    };
+    dial.addEventListener('pointerdown', e => {
+      dragging = true;
+      lastAngle = angleAt(e);
+      dial.setPointerCapture(e.pointerId);
+    });
+    dial.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const a = angleAt(e);
+      let d = a - lastAngle;
+      if (d > 180) d -= 360;
+      if (d < -180) d += 360;
+      lastAngle = a;
+      setRotation(rotation + d);
+    });
+    const stop = () => { dragging = false; };
+    dial.addEventListener('pointerup', stop);
+    dial.addEventListener('pointercancel', stop);
+
+    check.addEventListener('click', async () => {
+      if (busy || !token) return;
+      busy = true;
+      check.disabled = true;
+      status.textContent = '確かめています…';
+      try {
+        const nonce = await work;
+        const res = await fetch('/api/captcha', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ token, rotation, nonce, trace }),
+        });
+        const data = await res.json();
+        if (data.ok && data.email) {
+          status.textContent = '';
+          show(data.email);
+          busy = false;
+          return;
+        }
+        if (data.error === 'too_many') throw new Error('too_many');
+        status.textContent = '正しくありませんでした。新しい問題でもう一度お試しください。';
+      } catch (err) {
+        status.textContent = err.message === 'too_many'
+          ? '短い時間に何度も試されたため、しばらくしてからもう一度お試しください。'
+          : '確かめられませんでした。もう一度お試しください。';
+      }
+      busy = false;
+      // 札は1回しか使えないので、次の問題を出す
+      setTimeout(load, 1200);
+    });
+  }
+
+  // proof of work: SHA-256(token + ":" + nonce) の先頭 bits ビットがゼロになる nonce を探す
+  async function solveWork(token, bits) {
+    const enc = new TextEncoder();
+    for (let n = 0; ; n++) {
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token + ':' + n)));
+      let left = bits, ok = true;
+      for (let i = 0; left > 0; i++) {
+        if (left >= 8) { if (hash[i] !== 0) { ok = false; break; } left -= 8; }
+        else { if (hash[i] >> (8 - left) !== 0) ok = false; left = 0; }
+      }
+      if (ok) return String(n);
+    }
+  }
+
   function initCopy() {
     const button = document.querySelector('.copy');
     const status = document.querySelector('.copy__status');
@@ -551,6 +702,7 @@ import { initMotion } from './motion.js';
     document.documentElement.classList.add('js');
     initMotion();
     initVideo();
+    initContact();
     initCopy();
     initYear();
   }

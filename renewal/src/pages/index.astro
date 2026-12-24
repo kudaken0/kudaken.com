@@ -141,12 +141,33 @@ const first = works[0];
     <section class="contact" id="contact" aria-labelledby="contact-title">
       <p class="side-label">CONTACT</p>
       <h2 class="heading" id="contact-title">CONTACT</h2>
-      <p class="contact__lead">ご連絡は以下のメールアドレスまでお願いいたします。</p>
-      <div class="contact__mail">
-        <a class="contact__address" href="mailto:contact@kudaken.com">contact@kudaken.com</a>
-        <button type="button" class="btn btn--light copy" data-copy="contact@kudaken.com">COPY <span class="btn__arrow" aria-hidden="true">→</span></button>
+      <p class="contact__lead">ご連絡はメールでお願いいたします。bot 対策のため、かんたんな確認のあとにメールアドレスを表示します。</p>
+      <!-- メールアドレスはページに書かない。CAPTCHA に正解すると、サーバー(worker/index.js)から返ってくる -->
+      <div class="contact__mail" data-contact>
+        <button type="button" class="btn btn--light" data-reveal>SHOW EMAIL <span class="btn__arrow" aria-hidden="true">→</span></button>
+        <div class="captcha" data-captcha hidden>
+          <div class="captcha__dial" data-dial>
+            <img class="captcha__img" data-captcha-img alt="斜めに傾いた K のロゴ" width="200" height="200">
+            <span class="captcha__mark" aria-hidden="true"></span>
+          </div>
+          <div class="captcha__side">
+            <p class="captcha__q">K がまっすぐ立つように、画像を回してください。</p>
+            <p class="captcha__hint">画像をドラッグするか、下のつまみで回せます。</p>
+            <input class="captcha__range" data-captcha-range type="range" min="-180" max="180" step="1" value="0" aria-label="画像を回す角度">
+            <div class="captcha__actions">
+              <button type="button" class="btn btn--light" data-check>CHECK <span class="btn__arrow" aria-hidden="true">→</span></button>
+              <button type="button" class="btn btn--ghost" data-renew>NEW <span class="btn__arrow" aria-hidden="true">↻</span></button>
+            </div>
+            <p class="captcha__status" data-captcha-status role="status" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="contact__result" data-result hidden>
+          <a class="contact__address" data-address></a>
+          <button type="button" class="btn btn--light copy">COPY <span class="btn__arrow" aria-hidden="true">→</span></button>
+        </div>
       </div>
       <p class="copy__status" role="status" aria-live="polite"></p>
+      <p class="contact__alt">画像が見えにくい方は、<a href="https://x.com/kudaken0" rel="noopener">X</a> の DM からご連絡ください。</p>
     </section>
   </main>
 

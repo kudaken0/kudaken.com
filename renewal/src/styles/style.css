@@ -830,6 +830,54 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
   color: var(--blue-3);
 }
 
+/* メールアドレスを出す前の確認(自作の CAPTCHA)。K を回してまっすぐに立てる */
+.contact__result { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; }
+.contact__result[hidden], .captcha[hidden], [data-reveal][hidden] { display: none; }
+.captcha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 28px 40px;
+}
+.captcha__dial {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line-d);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.captcha__dial:active { cursor: grabbing; }
+.captcha__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+/* 上の目印(ここに向けてまっすぐ立てる) */
+.captcha__mark {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 1px;
+  height: 18px;
+  background: var(--white);
+}
+.captcha__side { display: grid; gap: 10px; max-width: 340px; }
+.captcha__q { margin: 0; font-weight: 700; }
+.captcha__hint { margin: 0; font-size: 13px; color: var(--mute); }
+.captcha__range { width: 100%; margin: 8px 0; accent-color: var(--white); }
+.captcha__actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.captcha__status { min-height: 1.6em; margin: 0; font-size: 13px; color: var(--blue-3); }
+.contact__alt { margin-top: 6px; font-size: 13px; color: var(--mute); }
+.contact__alt a { color: inherit; }
+
 /* ---------- Footer ---------- */
 .site-footer {
   display: grid;

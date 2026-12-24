@@ -1,14 +1,26 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "test-kudaken",
+  // /api/captcha だけを処理する Worker。それ以外は dist/ の静的なページをそのまま返す
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "build": {
     "command": "npm run build"
   },
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
   },
+  // CAPTCHA の札の使い切りと回数制限を、1か所で数える
+  "durable_objects": {
+    "bindings": [{ "name": "CAPTCHA_GUARD", "class_name": "CaptchaGuard" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CaptchaGuard"] }],
+  // 秘密の値(リポジトリには書かない。wrangler secret put で入れる):
+  //   CONTACT_EMAIL … CAPTCHA に正解したときに返すメールアドレス
+  //   CAPTCHA_KEY   … 札を暗号化する鍵
   "routes": [
     { "pattern": "test-kudaken.kudaken.com", "custom_domain": true }
   ]
