@@ -830,7 +830,7 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
   color: var(--blue-3);
 }
 
-/* メールアドレスを出す前の確認(自作の CAPTCHA)。K を回してまっすぐに立てる */
+/* メールアドレスを出す前の確認(自作の CAPTCHA)。動いているときだけ見える 4 文字を読む */
 .contact__result { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; }
 .contact__result[hidden], .captcha[hidden], [data-reveal][hidden] { display: none; }
 .captcha {
@@ -839,40 +839,32 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
   align-items: center;
   gap: 28px 40px;
 }
-.captcha__dial {
-  position: relative;
-  width: 200px;
-  height: 200px;
-  flex: none;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--line-d);
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.captcha__dial:active { cursor: grabbing; }
-.captcha__img {
+/* 点を1つずつくっきり見せる(ぼかすと動きが見えにくくなる) */
+.captcha__screen {
   display: block;
+  width: min(368px, 100%);
+  height: auto;
+  aspect-ratio: 184 / 56;
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 1px var(--line-d);
+  background: #0b0f18;
+}
+.captcha__input {
   width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  pointer-events: none;
-  -webkit-user-drag: none;
+  margin: 6px 0;
+  padding: 10px 14px;
+  font: 700 22px/1.2 var(--display);
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: var(--white);
+  background: transparent;
+  border: 1px solid var(--line-d);
+  border-radius: 0;
 }
-/* 上の目印(ここに向けてまっすぐ立てる) */
-.captcha__mark {
-  position: absolute;
-  top: -12px;
-  left: 50%;
-  width: 1px;
-  height: 18px;
-  background: var(--white);
-}
+.captcha__input:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
 .captcha__side { display: grid; gap: 10px; max-width: 340px; }
 .captcha__q { margin: 0; font-weight: 700; }
 .captcha__hint { margin: 0; font-size: 13px; color: var(--mute); }
-.captcha__range { width: 100%; margin: 8px 0; accent-color: var(--white); }
 .captcha__actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .captcha__status { min-height: 1.6em; margin: 0; font-size: 13px; color: var(--blue-3); }
 .contact__alt { margin-top: 6px; font-size: 13px; color: var(--mute); }

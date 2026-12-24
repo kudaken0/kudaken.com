@@ -146,14 +146,11 @@ const first = works[0];
       <div class="contact__mail" data-contact>
         <button type="button" class="btn btn--light" data-reveal>SHOW EMAIL <span class="btn__arrow" aria-hidden="true">→</span></button>
         <div class="captcha" data-captcha hidden>
-          <div class="captcha__dial" data-dial>
-            <img class="captcha__img" data-captcha-img alt="斜めに傾いた K のロゴ" width="200" height="200">
-            <span class="captcha__mark" aria-hidden="true"></span>
-          </div>
+          <canvas class="captcha__screen" data-captcha-screen width="184" height="56" role="img" aria-label="動いている点の中に、4 文字の英数字が浮かんでいます"></canvas>
           <div class="captcha__side">
-            <p class="captcha__q">K がまっすぐ立つように、画像を回してください。</p>
-            <p class="captcha__hint">画像をドラッグするか、下のつまみで回せます。</p>
-            <input class="captcha__range" data-captcha-range type="range" min="-180" max="180" step="1" value="0" aria-label="画像を回す角度">
+            <p class="captcha__q">点の流れの中に浮かぶ 4 文字を入力してください。</p>
+            <p class="captcha__hint">上へ流れる点が文字の形をしています。止まった画面では読めないように作っています。大文字・小文字はどちらでも大丈夫です。</p>
+            <input class="captcha__input" data-captcha-input type="text" inputmode="text" maxlength="8" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="見えた 4 文字">
             <div class="captcha__actions">
               <button type="button" class="btn btn--light" data-check>CHECK <span class="btn__arrow" aria-hidden="true">→</span></button>
               <button type="button" class="btn btn--ghost" data-renew>NEW <span class="btn__arrow" aria-hidden="true">↻</span></button>
@@ -167,7 +164,7 @@ const first = works[0];
         </div>
       </div>
       <p class="copy__status" role="status" aria-live="polite"></p>
-      <p class="contact__alt">画像が見えにくい方は、<a href="https://x.com/kudaken0" rel="noopener">X</a> の DM からご連絡ください。</p>
+      <p class="contact__alt">画像が見えにくい方や、動く画面が苦手な方は、<a href="https://x.com/kudaken0" rel="noopener">X</a> の DM からご連絡ください。</p>
     </section>
   </main>
 

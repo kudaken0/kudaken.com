@@ -3,19 +3,17 @@
 // メールアドレスを bot に読ませないための、自作の CAPTCHA:
 // - メールアドレスはページにも、このリポジトリにも書かない。Worker の秘密の値(CONTACT_EMAIL)に置き、
 //   CAPTCHA に正解したときだけ返す。
-// - 問題: 斜めに傾いた K のロゴを、まっすぐに立つまで回す。画像はサーバーで毎回作る点の集まり(PNG)で、
-//   雑音・薄いおとりの K・線を混ぜる。答えの角度は暗号化した札(token)の中にだけあり、ページからは読めない。
-// - 札は1回しか使えない(当たっても外れても使い切り)。総当たりで角度を試せないようにするため。
+// - 問題: 動いているときだけ見える 4 文字を読む(下の drawChallenge)。止めた1コマは一面の雑音なので、
+//   画面を撮って読む AI では読めない。答えの文字は暗号化した札(token)の中にだけあり、ページからは読めない。
+// - 札は1回しか使えない(当たっても外れても使い切り)。
 // - 答える前に、ブラウザに小さな計算(proof of work)をさせる。大量に解こうとすると手間がかかる。
-// - 回したときの動き(時刻と角度の記録)が人の操作らしいかも見る。
 // - 同じ接続元から短い時間に何度も問題を取ったり答えたりすると断る。
+// (はじめは「傾いた K を回す」問題だったが、画面を見て操作する AI に簡単に解かれたので作り替えた)
 import { DurableObject } from 'cloudflare:workers';
 
-const SIZE = 200;            // 画像の大きさ(px)
-const TOLERANCE = 10;        // 正解とみなす角度のずれ(度)
 const TTL = 3 * 60 * 1000;   // 札の有効期限(3分)
 const POW_BITS = 14;         // proof of work の難しさ(先頭のゼロのビット数)
-const MIN_SOLVE_MS = 1200;   // 問題を出してから答えるまでの最短時間
+const MIN_SOLVE_MS = 2500;   // 問題を出してから答えるまでの最短時間
 const LIMIT = 30;            // 同じ接続元から 10 分間に受け付ける回数(問題と答えの合計)
 
 export default {
@@ -31,13 +29,18 @@ export default {
 // ---------- 問題を出す ----------
 async function issue(request, env) {
   if (!(await guard(env).hit(clientKey(request), LIMIT))) return json({ error: 'too_many' }, 429);
-  // まっすぐに近い角度は出さない(最初から正解に見えないように)
-  const angle = 40 + Math.floor(rand() * 280);
+  const code = makeCode();
   const id = crypto.randomUUID();
   const now = Date.now();
-  const token = await seal(env, { a: angle, id, iat: now, exp: now + TTL });
-  const png = await drawChallenge(angle);
-  return json({ token, image: 'data:image/png;base64,' + base64(png), bits: POW_BITS });
+  const token = await seal(env, { c: code, id, iat: now, exp: now + TTL });
+  const png = await drawChallenge(code);
+  return json({
+    token,
+    image: 'data:image/png;base64,' + base64(png),
+    width: GW, height: GH, frames: FRAMES, fps: 30,
+    length: CODE_LEN,
+    bits: POW_BITS,
+  });
 }
 
 // ---------- 答えを確かめる ----------
@@ -46,8 +49,8 @@ async function verify(request, env) {
   if (!(await g.hit(clientKey(request), LIMIT))) return json({ error: 'too_many' }, 429);
   let body;
   try { body = await request.json(); } catch { return json({ error: 'bad_request' }, 400); }
-  const { token, rotation, nonce, trace } = body || {};
-  if (typeof token !== 'string' || typeof rotation !== 'number' || typeof nonce !== 'string' || !Array.isArray(trace)) {
+  const { token, answer, nonce } = body || {};
+  if (typeof token !== 'string' || typeof answer !== 'string' || typeof nonce !== 'string' || answer.length > 32) {
     return json({ error: 'bad_request' }, 400);
   }
   const data = await unseal(env, token);
@@ -57,29 +60,11 @@ async function verify(request, env) {
   // 札は1回だけ。ここで使い切る(外れても同じ札ではもう答えられない)
   if (!(await g.consume(data.id, data.exp))) return json({ ok: false, reason: 'used' });
   if (!(await checkWork(token, nonce, POW_BITS))) return json({ ok: false, reason: 'work' });
-  if (now - data.iat < MIN_SOLVE_MS || !looksHuman(trace, rotation)) return json({ ok: false, reason: 'wrong' });
-  const off = ((((data.a + rotation) % 360) + 540) % 360) - 180; // まっすぐからのずれ(-180〜180)
-  if (Math.abs(off) > TOLERANCE) return json({ ok: false, reason: 'wrong' });
+  if (now - data.iat < MIN_SOLVE_MS) return json({ ok: false, reason: 'wrong' });
+  // 全角や小文字で入れても同じに扱う
+  const given = answer.normalize('NFKC').toUpperCase().replace(/\s+/g, '');
+  if (given !== data.c) return json({ ok: false, reason: 'wrong' });
   return json({ ok: true, email: env.CONTACT_EMAIL });
-}
-
-// 回したときの記録([経過ミリ秒, 角度] の並び)が、人の操作らしいか
-function looksHuman(trace, rotation) {
-  if (trace.length < 6 || trace.length > 2000) return false;
-  const pts = trace.filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
-  if (pts.length !== trace.length) return false;
-  for (let i = 1; i < pts.length; i++) if (pts[i][0] < pts[i - 1][0]) return false;
-  if (pts[pts.length - 1][0] - pts[0][0] < 400) return false;             // 回すのに 0.4 秒もかかっていない
-  if (Math.abs(pts[pts.length - 1][1] - rotation) > 1) return false;       // 最後の角度と答えが合わない
-  // 記録の間隔が完全にそろっているのは、機械的に作った動き
-  const gaps = pts.slice(1).map((p, i) => p[0] - pts[i][0]);
-  const mean = gaps.reduce((s, v) => s + v, 0) / gaps.length;
-  const sd = Math.sqrt(gaps.reduce((s, v) => s + (v - mean) ** 2, 0) / gaps.length);
-  if (sd < 2) return false;
-  // 一定の速さでまっすぐ回しただけの動きも断る(人の手は速さが変わる)
-  const steps = pts.slice(1).map((p, i) => Math.abs(p[1] - pts[i][1]));
-  if (new Set(steps.map(s => Math.round(s * 10))).size < 3) return false;
-  return true;
 }
 
 // proof of work: SHA-256(token + ":" + nonce) の先頭 bits ビットがゼロか
@@ -158,115 +143,131 @@ export class CaptchaGuard extends DurableObject {
   }
 }
 
-// ---------- 問題の画像を作る(PNG を自前で描く) ----------
-// K のロゴの形(サイトのロゴと同じ座標)。中心は (285, 253) あたり
-const K_PARTS = [
-  { pts: [[160, 100], [214, 100], [214, 407], [160, 407]], kind: 'white' },
-  { pts: [[313, 100], [390, 100], [255, 235], [178, 235]], kind: 'white' },
-  { pts: [[159, 145], [411, 397], [325, 397], [159, 231]], kind: 'blue' },
-];
-const K_CENTER = [285, 253];
+// ---------- 問題の画像を作る ----------
+// 「動いているときだけ見える文字」。画面は白と黒の点の雑音で、文字の中の点は上へ、外の点は下へ流れる。
+// どの1コマも一面の雑音で(白と黒は半々、文字のふちもない)、止めた画面やスクリーンショットには文字が写らない。
+// 人の目は動きの違いで形を見分けるので、動かしているあいだは読める。
+// 送るのは全コマを縦に並べた1枚の PNG(2色・1ビット)。文字の形そのものは送らない。
+const GW = 184, GH = 56;     // 1コマの大きさ(点の数)
+const FRAMES = 60;           // コマ数(30コマ/秒で2秒。最後のコマから最初へつながる)
+const REFRESH = 0.08;        // 毎コマ、流れと関係なく入れ替える点の割合
 
-async function drawChallenge(angle) {
-  const S = 2; // 2倍で描いて縮め、ふちを滑らかにする
-  const W = SIZE * S;
-  const buf = new Float32Array(W * W * 3);
-  // 背景: 暗い色に、ゆるい明暗のむら
-  const bg = [10 + rand() * 12, 12 + rand() * 12, 22 + rand() * 18];
-  for (let i = 0; i < W * W; i++) { buf[i * 3] = bg[0]; buf[i * 3 + 1] = bg[1]; buf[i * 3 + 2] = bg[2]; }
+// 線の太い文字(0〜1 の枠の中の折れ線)。見間違えやすい形(O と 0、I と 1 など)は入れない
+const GLYPHS = {
+  A: [[[0, 1], [0.5, 0], [1, 1]], [[0.22, 0.62], [0.78, 0.62]]],
+  C: [[[0.95, 0.14], [0.62, 0], [0.3, 0.03], [0.07, 0.22], [0, 0.5], [0.07, 0.78], [0.3, 0.97], [0.62, 1], [0.95, 0.86]]],
+  E: [[[1, 0], [0, 0], [0, 1], [1, 1]], [[0, 0.5], [0.75, 0.5]]],
+  F: [[[1, 0], [0, 0], [0, 1]], [[0, 0.5], [0.75, 0.5]]],
+  H: [[[0, 0], [0, 1]], [[1, 0], [1, 1]], [[0, 0.5], [1, 0.5]]],
+  K: [[[0, 0], [0, 1]], [[1, 0], [0, 0.6]], [[0.32, 0.4], [1, 1]]],
+  L: [[[0, 0], [0, 1], [1, 1]]],
+  M: [[[0, 1], [0, 0], [0.5, 0.62], [1, 0], [1, 1]]],
+  N: [[[0, 1], [0, 0], [1, 1], [1, 0]]],
+  P: [[[0, 1], [0, 0], [0.7, 0], [0.95, 0.12], [1, 0.27], [0.95, 0.42], [0.7, 0.54], [0, 0.54]]],
+  R: [[[0, 1], [0, 0], [0.7, 0], [0.95, 0.12], [1, 0.27], [0.95, 0.42], [0.7, 0.54], [0, 0.54]], [[0.5, 0.54], [1, 1]]],
+  T: [[[0, 0], [1, 0]], [[0.5, 0], [0.5, 1]]],
+  V: [[[0, 0], [0.5, 1], [1, 0]]],
+  X: [[[0, 0], [1, 1]], [[1, 0], [0, 1]]],
+  Y: [[[0, 0], [0.5, 0.5], [1, 0]], [[0.5, 0.5], [0.5, 1]]],
+  3: [[[0.05, 0.1], [0.3, 0], [0.7, 0], [0.95, 0.14], [0.95, 0.34], [0.7, 0.48], [0.38, 0.48]], [[0.7, 0.48], [1, 0.62], [1, 0.86], [0.7, 1], [0.3, 1], [0.02, 0.9]]],
+  4: [[[0.72, 1], [0.72, 0], [0, 0.68], [1, 0.68]]],
+  7: [[[0, 0], [1, 0], [0.4, 1]]],
+};
+const ALPHABET = Object.keys(GLYPHS);
+const CODE_LEN = 4;
 
-  const fill = (pts, color, alpha) => fillPolygon(buf, W, pts, color, alpha);
-  const kColor = kind => kind === 'white'
-    ? [200 + rand() * 55, 200 + rand() * 55, 200 + rand() * 55]
-    : hsl(200 + rand() * 45, 0.85, 0.45 + rand() * 0.15);
-  const placeK = (deg, scale, cx, cy, parts, alpha) => {
-    const r = (deg * Math.PI) / 180;
-    const cos = Math.cos(r), sin = Math.sin(r);
-    for (const part of parts) {
-      const pts = part.pts.map(([x, y]) => {
-        const dx = (x - K_CENTER[0]) * scale, dy = (y - K_CENTER[1]) * scale;
-        return [cx + dx * cos - dy * sin, cy + dx * sin + dy * cos];
-      });
-      fill(pts, kColor(part.kind), alpha);
+function makeCode() {
+  let c = '';
+  for (let i = 0; i < CODE_LEN; i++) c += ALPHABET[Math.floor(rand() * ALPHABET.length)];
+  return c;
+}
+
+// 文字の形(どの点が文字の中か)。位置・傾き・大きさ・太さを毎回ばらつかせ、全体を波打たせる
+function makeMask(code) {
+  const segs = [];
+  [...code].forEach((ch, i) => {
+    const w = 24 + rand() * 6, h = 36 + rand() * 6;
+    const cx = 27 + i * 43 + (rand() - 0.5) * 8, cy = GH / 2 + (rand() - 0.5) * 6;
+    const rot = ((rand() - 0.5) * 30 * Math.PI) / 180, skew = (rand() - 0.5) * 0.4;
+    const r = 2.6 + rand() * 0.8;
+    const cos = Math.cos(rot), sin = Math.sin(rot);
+    const tf = ([u, v]) => {
+      const x = (u - 0.5) * w + (v - 0.5) * h * skew, y = (v - 0.5) * h;
+      return [cx + x * cos - y * sin, cy + x * sin + y * cos];
+    };
+    for (const line of GLYPHS[ch]) {
+      for (let k = 0; k + 1 < line.length; k++) segs.push([...tf(line[k]), ...tf(line[k + 1]), r]);
     }
+  });
+  const ax = 1.5 + rand() * 1.5, fx = 0.1 + rand() * 0.08, px = rand() * 6.3;
+  const ay = 1 + rand() * 1.5, fy = 0.05 + rand() * 0.05, py = rand() * 6.3;
+  const mask = new Uint8Array(GW * GH);
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
+      const qx = x + 0.5 + ax * Math.sin(y * fx + px), qy = y + 0.5 + ay * Math.sin(x * fy + py);
+      for (const [x1, y1, x2, y2, r] of segs) {
+        const dx = x2 - x1, dy = y2 - y1;
+        const t = Math.max(0, Math.min(1, ((qx - x1) * dx + (qy - y1) * dy) / (dx * dx + dy * dy || 1)));
+        if ((qx - x1 - t * dx) ** 2 + (qy - y1 - t * dy) ** 2 <= r * r) { mask[y * GW + x] = 1; break; }
+      }
+    }
+  }
+  return mask;
+}
+
+async function drawChallenge(code) {
+  const mask = makeMask(code);
+  // 流れる2枚の雑音。縦の周期をコマ数と同じにして、最後のコマから最初へ途切れずにつなぐ
+  // どの点も、1周のあいだに白と黒がちょうど半分ずつになるようにする
+  // (全コマを重ねて平均しても、文字の中と外で明るさが変わらない)
+  const stream = () => {
+    const a = new Uint8Array(GW * FRAMES);
+    const r = new Uint32Array(randomBytes(GW * FRAMES * 4).buffer);
+    for (let x = 0; x < GW; x++) {
+      const col = Array.from({ length: FRAMES }, (_, k) => (k < FRAMES / 2 ? 1 : 0));
+      for (let k = FRAMES - 1; k > 0; k--) {
+        const j = r[x * FRAMES + k] % (k + 1);
+        [col[k], col[j]] = [col[j], col[k]];
+      }
+      for (let k = 0; k < FRAMES; k++) a[k * GW + x] = col[k];
+    }
+    return a;
   };
-
-  // おとり: 薄い K のかけらを、ばらばらの角度で散らす(形の向きだけで答えを当てられないように)
-  for (let i = 0; i < 4; i++) {
-    const part = K_PARTS[Math.floor(rand() * K_PARTS.length)];
-    placeK(rand() * 360, (0.25 + rand() * 0.35) * S, rand() * W, rand() * W, [part], 0.12 + rand() * 0.12);
-  }
-  // 本物の K(少し大きさと位置をずらす)
-  placeK(angle, (0.4 + rand() * 0.06) * S, W / 2 + (rand() - 0.5) * 8 * S, W / 2 + (rand() - 0.5) * 8 * S, K_PARTS, 1);
-  // 横切る線
-  for (let i = 0; i < 7; i++) {
-    const x1 = rand() * W, y1 = rand() * W, x2 = rand() * W, y2 = rand() * W;
-    const t = (0.6 + rand() * 1.6) * S;
-    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
-    const nx = (-(y2 - y1) / len) * t, ny = ((x2 - x1) / len) * t;
-    fill([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], [180 + rand() * 75, 180 + rand() * 75, 255], 0.18 + rand() * 0.2);
-  }
-
-  // 縮めて、点ごとの雑音を足し、丸く切り抜く(回したときに四角い角が見えないように)
-  const px = new Uint8Array(SIZE * SIZE * 4);
-  const R = SIZE / 2 - 1;
-  for (let y = 0; y < SIZE; y++) {
-    for (let x = 0; x < SIZE; x++) {
-      const o = (y * SIZE + x) * 4;
-      const n = (rand() - 0.5) * 26;
-      for (let c = 0; c < 3; c++) {
-        let v = 0;
-        for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) v += buf[((y * S + sy) * W + x * S + sx) * 3 + c];
-        px[o + c] = clamp(v / (S * S) + n);
-      }
-      const d = Math.hypot(x + 0.5 - SIZE / 2, y + 0.5 - SIZE / 2);
-      px[o + 3] = clamp((R - d + 0.5) * 255);
-    }
-  }
-  return encodePNG(px, SIZE, SIZE);
-}
-
-// 多角形を塗る(行ごとに辺との交点を求めて、そのあいだを塗る)
-function fillPolygon(buf, W, pts, [r, g, b], alpha) {
-  let minY = Infinity, maxY = -Infinity;
-  for (const p of pts) { minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
-  const y0 = Math.max(0, Math.floor(minY)), y1 = Math.min(W - 1, Math.ceil(maxY));
-  const xs = [];
-  for (let y = y0; y <= y1; y++) {
-    const sy = y + 0.5;
-    xs.length = 0;
-    for (let i = 0; i < pts.length; i++) {
-      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
-      if ((ay <= sy && by > sy) || (by <= sy && ay > sy)) xs.push(ax + ((sy - ay) / (by - ay)) * (bx - ax));
-    }
-    xs.sort((m, n) => m - n);
-    for (let k = 0; k + 1 < xs.length; k += 2) {
-      const xa = Math.max(0, Math.ceil(xs[k] - 0.5)), xb = Math.min(W - 1, Math.floor(xs[k + 1] - 0.5));
-      for (let x = xa; x <= xb; x++) {
-        const o = (y * W + x) * 3;
-        buf[o] += (r - buf[o]) * alpha;
-        buf[o + 1] += (g - buf[o + 1]) * alpha;
-        buf[o + 2] += (b - buf[o + 2]) * alpha;
+  const fg = stream(), bg = stream();
+  const fresh = randomBytes(GW * GH * FRAMES);
+  const rowBytes = Math.ceil(GW / 8);
+  const raw = new Uint8Array((rowBytes + 1) * GH * FRAMES);
+  for (let f = 0; f < FRAMES; f++) {
+    for (let y = 0; y < GH; y++) {
+      const o = (f * GH + y) * (rowBytes + 1);
+      const fy = ((y + f) % FRAMES) * GW;                 // 文字の中: 上へ流れる
+      const by = (((y - f) % FRAMES) + FRAMES) % FRAMES * GW; // 文字の外: 下へ流れる
+      for (let x = 0; x < GW; x++) {
+        const i = y * GW + x;
+        const n = fresh[f * GW * GH + i];
+        let v = mask[i] ? fg[fy + x] : bg[by + x];
+        if (n < REFRESH * 256) v = n & 1;
+        if (v) raw[o + 1 + (x >> 3)] |= 0x80 >> (x & 7);
       }
     }
   }
+  // 2色(暗い色と明るい色)は毎回少し変える
+  const hue = 200 + rand() * 50;
+  const palette = new Uint8Array([...hsl(hue, 0.5, 0.06 + rand() * 0.04), ...hsl(hue, 0.3, 0.86 + rand() * 0.1)].map(v => clamp(v)));
+  return encodePNG(raw, GW, GH * FRAMES, palette);
 }
 
-// PNG に書き出す(RGBA、圧縮は Workers の CompressionStream の deflate = zlib 形式)
-async function encodePNG(px, w, h) {
-  const raw = new Uint8Array((w * 4 + 1) * h);
-  for (let y = 0; y < h; y++) {
-    raw[y * (w * 4 + 1)] = 0;
-    raw.set(px.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1);
-  }
+// PNG に書き出す(2色のパレット・1ビット。raw は行ごとに「フィルター 0 + 詰めた点」)
+async function encodePNG(raw, w, h, palette) {
   const zipped = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
   const ihdr = new Uint8Array(13);
   const dv = new DataView(ihdr.buffer);
   dv.setUint32(0, w); dv.setUint32(4, h);
-  ihdr.set([8, 6, 0, 0, 0], 8);
+  ihdr.set([1, 3, 0, 0, 0], 8);
   return concat([
     new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk('IHDR', ihdr),
+    chunk('PLTE', palette),
     chunk('IDAT', zipped),
     chunk('IEND', new Uint8Array(0)),
   ]);
@@ -291,6 +292,12 @@ function chunk(type, data) {
 // ---------- 小さな道具 ----------
 function rand() {
   return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+}
+// getRandomValues は1回に 65536 バイトまでなので、分けて埋める
+function randomBytes(n) {
+  const a = new Uint8Array(n);
+  for (let i = 0; i < n; i += 65536) crypto.getRandomValues(a.subarray(i, Math.min(n, i + 65536)));
+  return a;
 }
 function clamp(v) {
   return v < 0 ? 0 : v > 255 ? 255 : v | 0;

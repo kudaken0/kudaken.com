@@ -457,31 +457,34 @@ import { initMotion } from './motion.js';
   }
 
   // メールアドレスを出す前の確認(自作の CAPTCHA。サーバー側は worker/index.js)。
-  // 問題の画像と暗号化した札をもらい、K がまっすぐ立つように回して答える。
+  // 全コマを縦に並べた画像と暗号化した札をもらい、コマを 30 コマ/秒で順に描いて動かす。
+  // 1コマだけでは雑音にしか見えず、動いているときだけ文字が見える。読んだ 4 文字を答える。
   // 答えるまでのあいだに、ブラウザで小さな計算(proof of work)を済ませておく
   function initContact() {
     const root = document.querySelector('[data-contact]');
     if (!root) return;
     const reveal = root.querySelector('[data-reveal]');
     const box = root.querySelector('[data-captcha]');
-    const img = root.querySelector('[data-captcha-img]');
-    const dial = root.querySelector('[data-dial]');
-    const range = root.querySelector('[data-captcha-range]');
+    const screen = root.querySelector('[data-captcha-screen]');
+    const input = root.querySelector('[data-captcha-input]');
     const check = root.querySelector('[data-check]');
     const renew = root.querySelector('[data-renew]');
     const status = root.querySelector('[data-captcha-status]');
     const result = root.querySelector('[data-result]');
     const address = root.querySelector('[data-address]');
     const copy = root.querySelector('.copy');
+    const ctx = screen.getContext('2d');
 
     let token = '';
     let work = null;     // proof of work の答え(Promise)
-    let trace = [];      // [経過ミリ秒, 角度]
-    let t0 = 0;
-    let rotation = 0;
     let busy = false;
+    let sprite = null;   // 全コマの画像
+    let spec = null;     // { width, height, frames, fps }
+    let raf = 0;
+    let start = 0;
 
     const show = email => {
+      stopPlay();
       box.hidden = true;
       reveal.hidden = true;
       address.textContent = email;
@@ -493,26 +496,35 @@ import { initMotion } from './motion.js';
     };
     try { const saved = sessionStorage.getItem('kd-mail'); if (saved) show(saved); } catch (e) {}
 
-    const setRotation = (deg, record = true) => {
-      rotation = Math.max(-180, Math.min(180, Math.round(deg)));
-      range.value = String(rotation);
-      img.style.transform = `rotate(${rotation}deg)`;
-      if (record) trace.push([Math.round(performance.now() - t0), rotation]);
+    // コマを時間に合わせて描く(画面の書き換えの速さが 60 でも 120 でも、同じ速さで流れる)
+    const draw = now => {
+      raf = requestAnimationFrame(draw);
+      if (!sprite || document.hidden) return;
+      const f = Math.floor(((now - start) / 1000) * spec.fps) % spec.frames;
+      ctx.drawImage(sprite, 0, f * spec.height, spec.width, spec.height, 0, 0, spec.width, spec.height);
     };
+    const play = () => { if (!raf) { start = performance.now(); raf = requestAnimationFrame(draw); } };
+    function stopPlay() { cancelAnimationFrame(raf); raf = 0; }
 
     async function load() {
       busy = true;
       status.textContent = '問題を読み込んでいます…';
       check.disabled = true;
+      input.value = '';
       try {
         const res = await fetch('/api/captcha', { cache: 'no-store' });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'error');
-        token = data.token;
+        const img = new Image();
         img.src = data.image;
-        trace = [];
-        t0 = performance.now();
-        setRotation(0, false);
+        await img.decode();
+        token = data.token;
+        sprite = img;
+        spec = data;
+        screen.width = data.width;
+        screen.height = data.height;
+        ctx.imageSmoothingEnabled = false;
+        play();
         work = solveWork(token, data.bits);
         status.textContent = '';
         check.disabled = false;
@@ -530,35 +542,12 @@ import { initMotion } from './motion.js';
       load();
     });
     renew.addEventListener('click', () => { if (!busy) load(); });
-    range.addEventListener('input', () => setRotation(Number(range.value)));
-
-    // 画像をドラッグして回す(中心からの角度の変化を足していく)
-    let dragging = false;
-    let lastAngle = 0;
-    const angleAt = e => {
-      const r = dial.getBoundingClientRect();
-      return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
-    };
-    dial.addEventListener('pointerdown', e => {
-      dragging = true;
-      lastAngle = angleAt(e);
-      dial.setPointerCapture(e.pointerId);
-    });
-    dial.addEventListener('pointermove', e => {
-      if (!dragging) return;
-      const a = angleAt(e);
-      let d = a - lastAngle;
-      if (d > 180) d -= 360;
-      if (d < -180) d += 360;
-      lastAngle = a;
-      setRotation(rotation + d);
-    });
-    const stop = () => { dragging = false; };
-    dial.addEventListener('pointerup', stop);
-    dial.addEventListener('pointercancel', stop);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) check.click(); });
 
     check.addEventListener('click', async () => {
       if (busy || !token) return;
+      const answer = input.value.trim();
+      if (!answer) { status.textContent = '見えた文字を入力してください。'; input.focus(); return; }
       busy = true;
       check.disabled = true;
       status.textContent = '確かめています…';
@@ -567,7 +556,7 @@ import { initMotion } from './motion.js';
         const res = await fetch('/api/captcha', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ token, rotation, nonce, trace }),
+          body: JSON.stringify({ token, answer, nonce }),
         });
         const data = await res.json();
         if (data.ok && data.email) {
@@ -584,6 +573,7 @@ import { initMotion } from './motion.js';
           : '確かめられませんでした。もう一度お試しください。';
       }
       busy = false;
+      token = '';
       // 札は1回しか使えないので、次の問題を出す
       setTimeout(load, 1200);
     });
