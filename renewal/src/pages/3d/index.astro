@@ -38,7 +38,10 @@ const data = JSON.stringify({ works: spaceWorks, links: spaceLinks.map(({ num, n
     <div class="space__intro">
       <div class="space__lb space__lb--top">
         <span aria-hidden="true">KUDAKEN / 3D SPACE</span>
-        <button type="button" class="space__skip" data-skip>SKIP INTRO <span aria-hidden="true">→</span></button>
+        <span class="space__lb-actions">
+          <button type="button" class="space__skip space__sound" data-sound aria-pressed="false">SOUND <b>OFF</b></button>
+          <button type="button" class="space__skip" data-skip>SKIP INTRO <span aria-hidden="true">→</span></button>
+        </span>
       </div>
       <div class="space__lb space__lb--bottom" aria-hidden="true">
         <span data-intro-status>WARP DRIVE</span>
@@ -49,25 +52,28 @@ const data = JSON.stringify({ works: spaceWorks, links: spaceLinks.map(({ num, n
       <p class="space__intro-sub" aria-hidden="true">ENTERING THE 3D SPACE</p>
       <div class="space__flash" aria-hidden="true"></div>
     </div>
+    <!-- 出ていくワープの最後の光と暗転 -->
+    <div class="space__out" aria-hidden="true"></div>
 
     <div class="space__ui">
       <div class="space__about">
         <div class="space__about-row">
           <p class="box">3D MODE</p>
           <button type="button" class="space__replay" data-replay>REPLAY INTRO <span aria-hidden="true">↻</span></button>
+          <button type="button" class="space__replay space__sound" data-sound aria-pressed="false">SOUND <b>OFF</b></button>
         </div>
         <p class="space__hint">
           <span class="space__hint--mouse">DRAG TO ROTATE / SCROLL TO ZOOM / CLICK TO OPEN</span>
           <span class="space__hint--touch">SWIPE / PINCH / TAP</span>
         </p>
       </div>
-      <a class="btn btn--ghost space__exit" href="/">EXIT 3D <span class="btn__arrow" aria-hidden="true">→</span></a>
+      <a class="btn btn--ghost space__exit" href="/" data-warp-out>EXIT 3D <span class="btn__arrow" aria-hidden="true">→</span></a>
     </div>
 
     <!-- 空間に浮かんでいる名前と同じリンク(キーボードや読み上げでも行けるように。押されたらここをクリックする) -->
     <nav class="visually-hidden" aria-label="3D の空間にあるリンク">
       <ul>
-        {spaceLinks.map(link => <li><a href={link.href} data-space-link>{link.name}</a></li>)}
+        {spaceLinks.map(link => <li><a href={link.href} data-space-link data-warp-out>{link.name}</a></li>)}
       </ul>
     </nav>
 

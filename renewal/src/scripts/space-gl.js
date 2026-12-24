@@ -1,7 +1,7 @@
 // 3D のページ(/3d/)の空間(WebGL / OGL)。
 // 真ん中に厚みのある K のロゴ、そのまわりの輪に作品のパネル、外側の輪にセクションの名前、遠くに星。
 // ドラッグで回り込み、ホイールやピンチで寄ったり離れたりできる。パネルや名前を押すと onPick が呼ばれる。
-import { Renderer, Camera, Transform, Program, Mesh, Geometry, Plane, Texture, Orbit, Raycast, Vec3 } from 'ogl';
+import { Renderer, Camera, Transform, Program, Mesh, Geometry, Plane, Sphere, Texture, Orbit, Raycast, Vec3 } from 'ogl';
 
 // ---------- K のロゴ(サイトのロゴと同じ座標を、厚みのある形にする) ----------
 const K_SCALE = 0.009; // ロゴの座標 → 空間の大きさ(高さが約 2.8)
@@ -217,10 +217,124 @@ const warpFragment = /* glsl */ `
   void main() { gl_FragColor = vec4(mix(vec3(0.45, 0.7, 1.0), vec3(1.0), vFade), vFade * uAlpha); }
 `;
 
+// ---------- 星雲(空の内側に描く)と、輪のある惑星 ----------
+// 3D の値の雑音(なめらかにつないだ乱数)を重ねて、雲のようなむらを作る
+const noiseGLSL = /* glsl */ `
+  float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float vnoise(vec3 x) {
+    vec3 i = floor(x), f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  float fbm(vec3 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = p * 2.03 + 3.1; a *= 0.5; }
+    return v;
+  }
+`;
+const skyVertex = /* glsl */ `
+  attribute vec3 position;
+  uniform mat4 modelViewMatrix;
+  uniform mat4 projectionMatrix;
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const skyFragment = /* glsl */ `
+  precision highp float;
+  uniform float uTime;
+  uniform float uAlpha;
+  varying vec3 vDir;
+  ${noiseGLSL}
+  void main() {
+    vec3 d = normalize(vDir);
+    // ゆっくりうねる雲。濃いところだけを残し、青と紫と水色で塗る
+    float n = fbm(d * 2.2 + vec3(uTime * 0.01, 0.0, uTime * 0.007));
+    float m = fbm(d * 4.5 - vec3(0.0, uTime * 0.012, 0.0) + n * 1.5);
+    float cloud = smoothstep(0.42, 0.85, n * 0.6 + m * 0.6);
+    // 天の川のように、斜めの帯の近くに集める
+    float band = exp(-pow(dot(d, normalize(vec3(0.35, 1.0, 0.25))) * 2.6, 2.0));
+    cloud *= 0.35 + band;
+    vec3 col = mix(vec3(0.05, 0.08, 0.35), vec3(0.32, 0.12, 0.55), smoothstep(0.3, 0.8, m));
+    col = mix(col, vec3(0.1, 0.55, 1.0), smoothstep(0.7, 1.0, cloud) * 0.6);
+    gl_FragColor = vec4(col * cloud * 1.6, cloud * 0.75 * uAlpha);
+  }
+`;
+const planetVertex = /* glsl */ `
+  attribute vec3 position;
+  attribute vec3 normal;
+  uniform mat4 modelViewMatrix;
+  uniform mat4 projectionMatrix;
+  uniform mat3 normalMatrix;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  varying vec3 vPos;
+  void main() {
+    vPos = position;
+    vNormal = normalize(normalMatrix * normal);
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vView = mv.xyz;
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+const planetFragment = /* glsl */ `
+  precision highp float;
+  uniform float uAlpha;
+  uniform vec3 uLight;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  varying vec3 vPos;
+  ${noiseGLSL}
+  void main() {
+    vec3 n = normalize(vNormal);
+    vec3 v = normalize(-vView);
+    vec3 p = normalize(vPos);
+    // 横じまの模様(ガスの惑星)。雑音でしまをゆがめる
+    float w = fbm(p * 3.0) * 2.0;
+    float stripes = sin(p.y * 14.0 + w * 2.5) * 0.5 + 0.5;
+    vec3 base = mix(vec3(0.08, 0.12, 0.42), vec3(0.32, 0.5, 0.95), stripes);
+    base = mix(base, vec3(0.55, 0.35, 0.9), smoothstep(0.6, 0.95, fbm(p * 7.0 + 4.0)) * 0.5);
+    float dif = max(dot(n, normalize(uLight)), 0.0);
+    // 光の当たらない側にも、大気の青いふちが光る
+    float rim = pow(1.0 - max(dot(n, v), 0.0), 2.5);
+    vec3 col = base * (0.05 + 1.1 * dif) + vec3(0.25, 0.55, 1.0) * rim * (0.4 + dif);
+    gl_FragColor = vec4(col, uAlpha);
+  }
+`;
+const planetRingVertex = /* glsl */ `
+  attribute vec3 position;
+  attribute vec2 uv;
+  uniform mat4 modelViewMatrix;
+  uniform mat4 projectionMatrix;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const planetRingFragment = /* glsl */ `
+  precision highp float;
+  uniform float uAlpha;
+  varying vec2 vUv;
+  void main() {
+    // 真ん中からの距離で、細かい輪の濃淡を作る
+    float r = length(vUv - 0.5) * 2.0;
+    if (r < 0.55 || r > 1.0) discard;
+    float t = (r - 0.55) / 0.45;
+    float bands = 0.55 + 0.45 * sin(t * 60.0) * sin(t * 13.0 + 1.0);
+    float edge = smoothstep(0.0, 0.08, t) * smoothstep(1.0, 0.85, t);
+    gl_FragColor = vec4(mix(vec3(0.55, 0.7, 1.0), vec3(0.8, 0.75, 1.0), t), bands * edge * 0.55 * uAlpha);
+  }
+`;
+
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const span = (t, a, b) => clamp01((t - a) / (b - a));
 const easeInOutCubic = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+const easeInCubic = t => t * t * t;
 const easeOutBack = t => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
 // 入ってくる動きの台本(秒)。ページの文字の動き(style.css の .space.is-intro)も、この時刻に合わせている
@@ -258,6 +372,7 @@ function labelCanvas(num, name) {
 const easeOutExpo = t => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 
 export function createSpace(container, { works, links, reduced, onPick, onHover, onIntro }) {
+  const LIGHT = [0.5, 0.8, 0.6];
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const renderer = new Renderer({ alpha: true, antialias: true, dpr });
   const gl = renderer.gl;
@@ -383,6 +498,34 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
   const shock = circle(1, 0);
   const shock2 = circle(1, 0);
 
+  // 星雲(空の内側)
+  const skyProgram = new Program(gl, {
+    // いちばん最初に、何も混ぜずに描く(透明の canvas に描くので、後ろのグラデーションと重なる)
+    vertex: skyVertex, fragment: skyFragment, depthWrite: false, depthTest: false, cullFace: gl.FRONT,
+    uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 } },
+  });
+  const sky = new Mesh(gl, { geometry: new Sphere(gl, { radius: 60, widthSegments: 48, heightSegments: 24 }), program: skyProgram, renderOrder: -10, frustumCulled: false });
+  sky.setParent(scene);
+
+  // 遠くの、輪のある惑星(全体の回転とは別に、空に置いておく)
+  const planet = new Transform();
+  if (narrow) planet.position.set(-6, -13, -48); else planet.position.set(-17, -6, -30);
+  planet.rotation.set(0.35, 0, 0.42);
+  planet.setParent(scene);
+  const planetProgram = new Program(gl, {
+    vertex: planetVertex, fragment: planetFragment, transparent: true,
+    uniforms: { uAlpha: { value: 1 }, uLight: { value: [0.9, 0.5, 0.4] } },
+  });
+  const planetBody = new Mesh(gl, { geometry: new Sphere(gl, { radius: 5, widthSegments: 64, heightSegments: 32 }), program: planetProgram });
+  planetBody.setParent(planet);
+  const planetRingProgram = new Program(gl, {
+    vertex: planetRingVertex, fragment: planetRingFragment, transparent: true, depthWrite: false, cullFace: null,
+    uniforms: { uAlpha: { value: 1 } },
+  });
+  const planetRing = new Mesh(gl, { geometry: new Plane(gl, { width: 22, height: 22 }), program: planetRingProgram });
+  planetRing.rotation.x = -Math.PI / 2;
+  planetRing.setParent(planet);
+
   // 遠くの星
   const STARS = 1600;
   const starPos = new Float32Array(STARS * 3), starSize = new Float32Array(STARS), starPhase = new Float32Array(STARS);
@@ -448,15 +591,22 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
     const hits = raycast.intersectMeshes(pickables, { cullFace: false, includeUV: false, includeNormal: false });
     return hits[0] || null;
   };
+  // マウスの位置(-1〜1)。K がこちらを向き、星雲がわずかに動く
+  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   let down = null;
   const onDown = e => {
     // 入ってくる動きの途中で押されたら、飛ばすだけにする(その押し方では何も選ばない)
-    if (playing()) { finishIntro(); down = null; return; }
+    if (leaving) return;
+    if (playing()) { finishIntro(true); down = null; return; }
     down = { x: e.clientX, y: e.clientY, t: performance.now() };
     lastInteract = performance.now();
   };
   const onMove = e => {
-    if (e.pointerType === 'touch' || it < INTRO.end) return;
+    if (e.pointerType === 'touch') return;
+    const rect = gl.canvas.getBoundingClientRect();
+    pointer.tx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.ty = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    if (it < INTRO.end || leaving) return;
     const hit = pickAt(e.clientX, e.clientY);
     if (hit !== hovered) {
       hovered = hit;
@@ -474,8 +624,8 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
     const hit = pickAt(e.clientX, e.clientY);
     if (hit) onPick(hit.item);
   };
-  const onLeave = () => { hovered = null; container.classList.remove('is-pointer'); onHover && onHover(null); };
-  const onWheel = () => { if (playing()) finishIntro(); lastInteract = performance.now(); };
+  const onLeave = () => { pointer.tx = pointer.ty = 0; hovered = null; container.classList.remove('is-pointer'); onHover && onHover(null); };
+  const onWheel = () => { if (playing()) finishIntro(true); lastInteract = performance.now(); };
   gl.canvas.addEventListener('pointerdown', onDown);
   gl.canvas.addEventListener('pointermove', onMove);
   gl.canvas.addEventListener('pointerup', onUp);
@@ -489,6 +639,7 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
   let spin = 0;          // 放っておいたあいだに回った角度
   let kSpin = 0;         // K が回った角度
   let travel = 0;        // ワープで進んだ距離
+  let leaving = null;    // 出ていくワープの状態 { t, from, dir, done }
   let paused = false;
   let raf = 0;
   let last = performance.now();
@@ -516,8 +667,11 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
     warp.visible = p < INTRO.warpEnd + 0.3;
     const fov = FOV + 38 * easeInOutCubic(span(p, 0.1, 1.1)) * (1 - easeOutCubic(span(p, 1.3, INTRO.warpEnd + 0.4)));
     camera.perspective({ fov });
-    // 着いたら星が見えてくる
-    starProgram.uniforms.uAlpha.value = easeOutCubic(span(p, INTRO.warpEnd - 0.1, INTRO.warpEnd + 1.2));
+    // 着いたら星と星雲と惑星が見えてくる
+    const sky = easeOutCubic(span(p, INTRO.warpEnd - 0.1, INTRO.warpEnd + 1.2));
+    starProgram.uniforms.uAlpha.value = sky;
+    skyProgram.uniforms.uAlpha.value = easeOutCubic(span(p, INTRO.warpEnd, INTRO.warpEnd + 2.2));
+    planetProgram.uniforms.uAlpha.value = planetRingProgram.uniforms.uAlpha.value = easeOutCubic(span(p, INTRO.warpEnd + 0.3, INTRO.warpEnd + 2.4));
 
     // K がパーツごとに飛んできて組み上がる。着いた瞬間に白く光る
     for (const part of kParts) {
@@ -560,8 +714,9 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
   }
 
   // 入ってくる動きを終えて、ふだんの状態にする
-  function finishIntro() {
+  function finishIntro(skipped = false) {
     it = INTRO.end;
+    skyProgram.uniforms.uAlpha.value = planetProgram.uniforms.uAlpha.value = planetRingProgram.uniforms.uAlpha.value = 1;
     warp.visible = false;
     camera.perspective({ fov: FOV });
     starProgram.uniforms.uAlpha.value = 1;
@@ -581,7 +736,7 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
     orbit.forcePosition();
     orbit.enabled = true;
     lastInteract = performance.now();
-    onIntro && onIntro(1, true);
+    onIntro && onIntro(1, true, skipped);
   }
 
   // まだ始まっていないときは、何も見せない
@@ -589,10 +744,32 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
     for (const part of kParts) part.mesh.visible = false;
     ringLine.visible = outerLine.visible = false;
     starProgram.uniforms.uAlpha.value = 0;
+    skyProgram.uniforms.uAlpha.value = planetProgram.uniforms.uAlpha.value = planetRingProgram.uniforms.uAlpha.value = 0;
     warp.visible = false;
   };
   if (it < 0) hideAll();
   else finishIntro();
+
+  // 出ていくワープ: カメラが K に向かって突っ込み、視野が広がり、光の筋が流れる
+  const LEAVE = 1.35;
+  function leavePose(dt) {
+    const l = leaving;
+    l.t += dt;
+    const p = Math.min(1, l.t / LEAVE);
+    const e = easeInCubic(p);
+    const r = l.from * (1 - e) + 0.3 * e;
+    camera.position.set(l.dir.x * r, l.dir.y * r, l.dir.z * r);
+    camera.lookAt([0, 0, 0]);
+    camera.perspective({ fov: FOV + 80 * easeInCubic(p) });
+    const speed = 260 * easeInCubic(span(p, 0.1, 1));
+    travel += speed * dt;
+    warp.visible = true;
+    warpProgram.uniforms.uTravel.value = travel;
+    warpProgram.uniforms.uStretch.value = 0.5 + speed * 0.09;
+    warpProgram.uniforms.uAlpha.value = easeOutCubic(span(p, 0.15, 0.6));
+    for (const part of kParts) part.mesh.program.uniforms.uGlow.value = easeInCubic(span(p, 0.3, 1)) * 2.5;
+    if (p >= 1 && !l.done) { l.done = true; l.resolve(); }
+  }
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -601,7 +778,9 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
     if (document.hidden || body.classList.contains('is-menu-open') || body.classList.contains('is-leaving')) return;
     const t = now / 1000;
 
-    if (playing()) {
+    if (leaving) {
+      leavePose(dt);
+    } else if (playing()) {
       it += dt;
       if (it >= INTRO.end) finishIntro();
       else {
@@ -624,6 +803,15 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
       ring.rotation.y += dt * 0.12;
       outer.rotation.y -= dt * 0.05;
       starProgram.uniforms.uTime.value = t;
+      skyProgram.uniforms.uTime.value = t;
+      planet.rotation.y += dt * 0.03;
+    }
+    // K はカーソルのほうへ、少し顔を向ける
+    pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3);
+    pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3);
+    if (!reduced) {
+      kGroup.rotation.y = kSpin + pointer.x * 0.5;
+      kGroup.rotation.x = pointer.y * 0.3;
     }
     root.rotation.y = spin;
     scene.updateMatrixWorld();
@@ -656,6 +844,8 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
       b.hover += (target - b.hover) * Math.min(1, dt * 10);
       m.program.uniforms.uHover.value = b.hover;
       m.scale.set((isWork ? Math.max(0.001, e) : 1) * (1 + b.hover * 0.12));
+      // カーソルを合わせたものは、ふわっと浮き上がる
+      m.position.y += b.hover * 0.22;
     });
 
     renderer.render({ scene, camera });
@@ -671,7 +861,7 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
       orbit.enabled = false;
     },
     // 入ってくる動きを飛ばす
-    skip() { if (playing()) finishIntro(); },
+    skip() { if (playing()) finishIntro(true); },
     // もう一度見る
     replay() {
       if (reduced) return;
@@ -683,6 +873,21 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
       hideAll();
     },
     get playing() { return playing(); },
+    get introTime() { return it; },
+    // 出ていくワープ。終わったら Promise が解ける
+    warpOut() {
+      if (leaving) return leaving.promise;
+      if (playing()) finishIntro(true);
+      orbit.enabled = false;
+      hovered = null;
+      container.classList.remove('is-pointer');
+      const from = camera.position.len();
+      const dir = camera.position.clone().normalize();
+      leaving = { t: 0, from, dir, done: false };
+      leaving.promise = new Promise(resolve => { leaving.resolve = resolve; });
+      return leaving.promise;
+    },
+    leaveDuration: LEAVE,
     // 説明のカードを開いているあいだは、勝手に回らないようにする
     setPaused(v) { paused = v; if (!v) lastInteract = performance.now(); },
     destroy() {
