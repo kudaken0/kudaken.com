@@ -873,7 +873,6 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
       hideAll();
     },
     get playing() { return playing(); },
-    get introTime() { return it; },
     // 出ていくワープ。終わったら Promise が解ける
     warpOut() {
       if (leaving) return leaving.promise;
@@ -887,7 +886,6 @@ export function createSpace(container, { works, links, reduced, onPick, onHover,
       leaving.promise = new Promise(resolve => { leaving.resolve = resolve; });
       return leaving.promise;
     },
-    leaveDuration: LEAVE,
     // 説明のカードを開いているあいだは、勝手に回らないようにする
     setPaused(v) { paused = v; if (!v) lastInteract = performance.now(); },
     destroy() {

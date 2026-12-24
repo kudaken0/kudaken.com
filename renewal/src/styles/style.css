@@ -1365,11 +1365,6 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
   .space__replay:hover { color: var(--white); }
 }
 
-/* 音のボタン(オンのときは青く) */
-.space__lb-actions { display: flex; gap: 28px; align-items: flex-end; }
-.space__sound b { font-weight: inherit; }
-.space__sound[aria-pressed="true"] b { color: var(--blue-3); }
-
 /* 出ていくワープ: 上下の帯が閉じてきて、最後に白く光ってから暗くなる(1.35 秒) */
 .space__out { position: absolute; inset: 0; z-index: 7; pointer-events: none; opacity: 0; }
 .space.is-warp-out .space__ui { opacity: 0; pointer-events: none; transition: opacity .3s; }
@@ -1378,7 +1373,7 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
 .space.is-warp-out .space__lb--bottom { animation: lb-bottom-in .6s var(--ease) both; }
 @keyframes lb-top-in { from { translate: 0 -100%; } to { translate: 0 0; } }
 @keyframes lb-bottom-in { from { translate: 0 100%; } to { translate: 0 0; } }
-.space.is-warp-out .space__lb-actions { visibility: hidden; }
+.space.is-warp-out .space__skip { visibility: hidden; }
 .space.is-warp-out .space__out { animation: warp-out 1.5s linear both; }
 @keyframes warp-out {
   0%   { opacity: 0; background: #fff; }
@@ -1403,7 +1398,6 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
 .space__fallback-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 @media (max-width: 640px) {
   .space__lb--top > span:first-child, .space__lb--bottom [data-intro-status] { display: none; }
-  .space__lb-actions { gap: 20px; }
   .space__about-row { gap: 14px; flex-wrap: wrap; }
   .space__lb [data-intro-dist] { flex-basis: auto; }
   .space__lb--top { justify-content: flex-end; }

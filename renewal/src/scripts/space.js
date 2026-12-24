@@ -1,7 +1,6 @@
 // 3D のページ(/3d/)の画面まわり: 空間(space-gl.js)を作り、押されたものに応じて
 // 作品の説明のカードを開いたり、ページを移ったりする。WebGL が使えないときは案内を出す。
 import { createSpace, INTRO } from './space-gl.js';
-import { createAudio } from './space-audio.js';
 
 function canUseWebGL() {
   try {
@@ -44,12 +43,10 @@ async function init() {
   const dist = root.querySelector('[data-intro-dist]');
   const body = document.body;
   const fmt = new Intl.NumberFormat('en-US');
-  const audio = createAudio();
-  const onIntro = (progress, done, skipped) => {
+  const onIntro = (progress, done) => {
     if (done) {
       root.classList.remove('is-intro');
       body.classList.remove('is-space-intro');
-      if (skipped) audio.stopIntro();
       return;
     }
     const sec = progress * INTRO.end;
@@ -67,7 +64,6 @@ async function init() {
   };
 
   let space;
-  let lastHover = '';
   try {
     space = createSpace(stage, {
       works: data.works,
@@ -75,14 +71,10 @@ async function init() {
       reduced,
       onIntro,
       onPick: item => {
-        audio.whoosh();
         if (item.type === 'work') openCard(item.index);
         else links[item.index].click();
       },
       onHover: (item, x, y) => {
-        // 合わせたものが変わったときだけ、小さな音を鳴らす
-        const key = item ? item.type + item.index : '';
-        if (key !== lastHover) { lastHover = key; if (item) audio.tick(); }
         if (!item) { tip.hidden = true; return; }
         tip.textContent = item.type === 'work' ? `${item.name} — OPEN` : `GO TO ${item.name}`;
         tip.style.transform = `translate(${x + 16}px, ${y + 16}px)`;
@@ -96,41 +88,14 @@ async function init() {
   onReady(() => {
     if (!reduced) playIntro();
     space.start();
-    audio.playIntro(0);
   });
   root.querySelector('[data-skip]').addEventListener('click', () => space.skip());
   root.querySelector('[data-replay]').addEventListener('click', () => {
     closeCard();
     playIntro();
     space.replay();
-    audio.playIntro(0);
   });
   if (reduced) root.querySelector('[data-replay]').hidden = true;
-  // ---- 音のオン・オフ(ボタンは上の帯と左下の2か所。選んだ状態は覚えておく) ----
-  const soundButtons = [...root.querySelectorAll('[data-sound]')];
-  const showSound = () => soundButtons.forEach(b => {
-    b.setAttribute('aria-pressed', String(audio.on));
-    b.querySelector('b').textContent = audio.on ? 'ON' : 'OFF';
-  });
-  soundButtons.forEach(b => b.addEventListener('click', () => {
-    const next = !audio.on;
-    // 入ってくる動きの途中でオンにしたら、いまの時刻から続きの音を鳴らす
-    audio.setOn(next, next && space.playing ? space.introTime : null);
-    try { localStorage.setItem('kd-sound', next ? '1' : '0'); } catch (e) {}
-    showSound();
-  }));
-  // 前にオンにしていた人は、最初に押したときに鳴り出す(ブラウザが、押す前の音を許さないため)
-  let wantSound = false;
-  try { wantSound = localStorage.getItem('kd-sound') === '1'; } catch (e) {}
-  if (wantSound) {
-    const resume = e => {
-      if (e.target.closest && e.target.closest('[data-sound]')) return;
-      if (!audio.on) { audio.setOn(true, space.playing ? space.introTime : null); showSound(); }
-    };
-    window.addEventListener('pointerdown', resume, { once: true, capture: true });
-    window.addEventListener('keydown', resume, { once: true, capture: true });
-  }
-
   // ---- 出ていくワープ(EXIT 3D と、空間の名前から別のページへ行くとき) ----
   let leavingTo = null;
   root.querySelectorAll('[data-warp-out]').forEach(a => a.addEventListener('click', e => {
@@ -143,7 +108,6 @@ async function init() {
     root.classList.remove('is-intro');
     root.classList.add('is-warp-out');
     body.classList.add('is-space-intro');
-    audio.warpOut(space.leaveDuration);
     try { sessionStorage.setItem('kd-nav', '1'); } catch (err) {}
     space.warpOut().then(() => setTimeout(() => { location.href = leavingTo; }, 120));
   }));
