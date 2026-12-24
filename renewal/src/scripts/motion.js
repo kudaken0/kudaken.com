@@ -120,6 +120,7 @@ export function initMotion() {
       const stage = hero.querySelector('.hero__stage');
       const title = hero.querySelector('.hero__title span');
       const info = hero.querySelector('.hero__info');
+      const scrollCue = hero.querySelector('.hero__scroll');
       const infoItems = info ? [...info.children] : [];
       const video = hero.querySelector('.hero__frame video');
       const shade = hero.querySelector('.hero__shade');
@@ -131,10 +132,26 @@ export function initMotion() {
       // 幕が上がったら、KUDAKEN が下からせり上がる
       // (スクロールで動かす要素と分けるため、右下の箱とボタンは中身を動かす)
       gsap.set(infoItems, { autoAlpha: 0, y: 30 });
+      if (scrollCue) gsap.set(scrollCue, { autoAlpha: 0 });
+      let cueReady = false;
+      // スクロールし始めたら SCROLL を消し、いちばん上まで戻ったらまた出す
+      if (scrollCue) {
+        ScrollTrigger.create({
+          start: 40,
+          end: 'max',
+          onEnter: () => gsap.to(scrollCue, { autoAlpha: 0, duration: 0.3, overwrite: true }),
+          onLeaveBack: () => cueReady && gsap.to(scrollCue, { autoAlpha: 1, duration: 0.6, overwrite: true }),
+        });
+      }
       const riseTitle = prepareRise(title);
       onReady(() => {
         riseTitle({ duration: 1.4, stagger: 0.06, delay: 0.1 });
         gsap.to(infoItems, { autoAlpha: 1, y: 0, duration: 1.2, ease: EASE, stagger: 0.1, delay: 0.5 });
+        // 右の端の SCROLL は、KUDAKEN が出そろってから出す
+        if (scrollCue) {
+          cueReady = true;
+          if (window.scrollY < 40) gsap.to(scrollCue, { autoAlpha: 1, duration: 1, ease: 'power2.out', delay: 1.1, overwrite: true });
+        }
       });
 
       // 範囲: 中身が画面に貼り付いているあいだ(ヒーローの高さ − 画面2枚)で K を通り抜け、

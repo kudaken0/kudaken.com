@@ -483,6 +483,49 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
   align-items: center;
 }
 
+/* スクロールできることを知らせる。右の端の真ん中に、縦書きの SCROLL と、光が下へ流れる線 */
+.hero__scroll {
+  position: absolute;
+  top: 50%;
+  right: var(--pad);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.hero__scroll-label {
+  writing-mode: vertical-rl;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .3em;
+  color: var(--white);
+}
+.hero__scroll-line {
+  position: relative;
+  width: 1px;
+  height: 88px;
+  background: rgba(255, 255, 255, .25);
+  overflow: hidden;
+}
+.hero__scroll-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 40%;
+  background: var(--white);
+  animation: hero-scroll 2s var(--ease) infinite;
+}
+@keyframes hero-scroll {
+  0%   { transform: translateY(-100%); }
+  100% { transform: translateY(250%); }
+}
+
 /* ---------- Divider (区切りの細い線) ---------- */
 .divider {
   display: flex;
@@ -1050,6 +1093,7 @@ body.is-menu-open .site-header .logo { --logo-gap: var(--ink-2); }
   .hero__title { font-size: 19vw; }
   .hero__shot { width: 70vw; }
   .hero__info { justify-self: stretch; justify-content: space-between; }
+  .hero__scroll-line { height: 64px; }
 
   .side-label { display: none; }
   .profile, .links, .contact { padding-left: var(--pad); }
