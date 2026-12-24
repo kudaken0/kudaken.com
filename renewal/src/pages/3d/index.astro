@@ -33,9 +33,29 @@ const data = JSON.stringify({ works: spaceWorks, links: spaceLinks.map(({ num, n
     <h1 class="visually-hidden">KUDAKEN 3D</h1>
     <div class="space__gl" data-space-gl></div>
 
+    <!-- 入ってくるときの演出(映画の始まりのような上下の黒い帯、タイトル、着いたときの光)。
+         時刻は space-gl.js の INTRO に合わせている -->
+    <div class="space__intro">
+      <div class="space__lb space__lb--top">
+        <span aria-hidden="true">KUDAKEN / 3D SPACE</span>
+        <button type="button" class="space__skip" data-skip>SKIP INTRO <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="space__lb space__lb--bottom" aria-hidden="true">
+        <span data-intro-status>WARP DRIVE</span>
+        <span class="space__lb-bar"><i data-intro-bar></i></span>
+        <span data-intro-dist>12,480 LY</span>
+      </div>
+      <p class="space__intro-title" aria-hidden="true">KUDAKEN</p>
+      <p class="space__intro-sub" aria-hidden="true">ENTERING THE 3D SPACE</p>
+      <div class="space__flash" aria-hidden="true"></div>
+    </div>
+
     <div class="space__ui">
       <div class="space__about">
-        <p class="box">3D MODE</p>
+        <div class="space__about-row">
+          <p class="box">3D MODE</p>
+          <button type="button" class="space__replay" data-replay>REPLAY INTRO <span aria-hidden="true">↻</span></button>
+        </div>
         <p class="space__hint">
           <span class="space__hint--mouse">DRAG TO ROTATE / SCROLL TO ZOOM / CLICK TO OPEN</span>
           <span class="space__hint--touch">SWIPE / PINCH / TAP</span>

@@ -1,6 +1,6 @@
 // 3D のページ(/3d/)の画面まわり: 空間(space-gl.js)を作り、押されたものに応じて
 // 作品の説明のカードを開いたり、ページを移ったりする。WebGL が使えないときは案内を出す。
-import { createSpace } from './space-gl.js';
+import { createSpace, INTRO } from './space-gl.js';
 
 function canUseWebGL() {
   try {
@@ -37,12 +37,39 @@ async function init() {
     new Promise(resolve => setTimeout(resolve, 1500)),
   ]).catch(() => {});
 
+  // ---- 入ってくるときの演出(ページの側: 上下の帯、タイトル、光、距離の表示) ----
+  const status = root.querySelector('[data-intro-status]');
+  const bar = root.querySelector('[data-intro-bar]');
+  const dist = root.querySelector('[data-intro-dist]');
+  const body = document.body;
+  const fmt = new Intl.NumberFormat('en-US');
+  const onIntro = (progress, done) => {
+    if (done) {
+      root.classList.remove('is-intro');
+      body.classList.remove('is-space-intro');
+      return;
+    }
+    const sec = progress * INTRO.end;
+    // ワープのあいだは、着くまでの距離が減っていく
+    const left = Math.max(0, 1 - sec / INTRO.warpEnd);
+    dist.textContent = left > 0 ? `${fmt.format(Math.round(12480 * left * left))} LY` : '0 LY';
+    status.textContent = sec < INTRO.warpEnd ? 'WARP DRIVE' : sec < INTRO.ring ? 'ARRIVED' : 'BUILDING SPACE';
+    bar.style.transform = `scaleX(${progress})`;
+  };
+  const playIntro = () => {
+    root.classList.remove('is-intro');
+    void root.offsetWidth; // CSS の動きを最初からやり直す
+    root.classList.add('is-intro');
+    body.classList.add('is-space-intro');
+  };
+
   let space;
   try {
     space = createSpace(stage, {
       works: data.works,
       links: data.links,
       reduced,
+      onIntro,
       onPick: item => (item.type === 'work' ? openCard(item.index) : links[item.index].click()),
       onHover: (item, x, y) => {
         if (!item) { tip.hidden = true; return; }
@@ -55,7 +82,19 @@ async function init() {
     root.classList.add('is-fallback');
     return;
   }
-  onReady(() => space.start());
+  onReady(() => {
+    if (!reduced) playIntro();
+    space.start();
+  });
+  root.querySelector('[data-skip]').addEventListener('click', () => space.skip());
+  root.querySelector('[data-replay]').addEventListener('click', () => {
+    closeCard();
+    playIntro();
+    space.replay();
+  });
+  if (reduced) root.querySelector('[data-replay]').hidden = true;
+  // 入ってくる動きの途中で、キーを押したら飛ばす
+  document.addEventListener('keydown', () => { if (space.playing) space.skip(); });
 
   // ---- 作品の説明のカード ----
   const fields = {
