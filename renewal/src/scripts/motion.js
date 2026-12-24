@@ -91,7 +91,11 @@ function initHeroGL(wrap, images, state, flyTrigger, start, end) {
     }, { passive: true });
   }
 
+  const body = document.body;
   function tick(time) {
+    // メニューを開いているあいだと、ページを移る幕を閉じているあいだは描かない
+    // (後ろで描き続けると重くなり、幕の動きがカクついた)
+    if (body.classList.contains('is-menu-open') || body.classList.contains('is-leaving')) return;
     // スクロールの速さは、急に変わらないようになめらかにする
     velocity += ((flyTrigger ? flyTrigger.getVelocity() : 0) - velocity) * 0.12;
     tilt.x += (tilt.tx - tilt.x) * 0.06;

@@ -503,7 +503,18 @@ import { initMotion } from './motion.js';
       try { sessionStorage.setItem('kd-nav', '1'); } catch (err) {}
       document.body.classList.add('is-leaving');
       if (lenis && lenis.lock) lenis.lock();
-      setTimeout(() => { location.href = url.href; }, 650);
+      // 幕が閉じきってから移る。時間だけで移ると、端末が重いときに幕が閉じきる前に移り、
+      // 前のページが一瞬見えてちらついた(たまに起きていた)。幕の動きが終わらない場合に備えて、時間でも移る
+      let gone = false;
+      const go = () => {
+        if (gone) return;
+        gone = true;
+        curtain.removeEventListener('transitionend', onEnd);
+        location.href = url.href;
+      };
+      const onEnd = ev => { if (ev.target === curtain && ev.propertyName === 'clip-path') go(); };
+      curtain.addEventListener('transitionend', onEnd);
+      setTimeout(go, 1200);
     });
     // 戻るボタンでキャッシュから戻ったときは幕を下ろしたままにしない
     window.addEventListener('pageshow', e => {
