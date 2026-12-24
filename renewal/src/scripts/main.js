@@ -506,9 +506,10 @@ import { initMotion } from './motion.js';
     const play = () => { if (!raf) { start = performance.now(); raf = requestAnimationFrame(draw); } };
     function stopPlay() { cancelAnimationFrame(raf); raf = 0; }
 
-    async function load() {
+    // after: 問題を出したあとに残しておく文(まちがえたときの知らせを、次の問題でも見えるように)
+    async function load(after = '') {
       busy = true;
-      status.textContent = '問題を読み込んでいます…';
+      status.textContent = after || '問題を読み込んでいます…';
       check.disabled = true;
       input.value = '';
       try {
@@ -526,7 +527,7 @@ import { initMotion } from './motion.js';
         ctx.imageSmoothingEnabled = false;
         play();
         work = solveWork(token, data.bits);
-        status.textContent = '';
+        status.textContent = after;
         check.disabled = false;
       } catch (err) {
         status.textContent = err.message === 'too_many'
@@ -567,6 +568,7 @@ import { initMotion } from './motion.js';
         }
         if (data.error === 'too_many') throw new Error('too_many');
         status.textContent = '正しくありませんでした。新しい問題でもう一度お試しください。';
+        input.focus();
       } catch (err) {
         status.textContent = err.message === 'too_many'
           ? '短い時間に何度も試されたため、しばらくしてからもう一度お試しください。'
@@ -575,7 +577,8 @@ import { initMotion } from './motion.js';
       busy = false;
       token = '';
       // 札は1回しか使えないので、次の問題を出す
-      setTimeout(load, 1200);
+      const msg = status.textContent;
+      setTimeout(() => load(msg), 1200);
     });
   }
 

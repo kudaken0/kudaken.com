@@ -258,9 +258,10 @@ export function initMotion() {
     }
 
     // ---- 文や行: 画面に入ったものから順に下から出す ----
-    const items = '.profile__text > *, .profile__head .btn, .links__list li, .contact__lead, .contact__mail, .page-hero__lead, .work-item__body > *';
-    gsap.set(items, { autoAlpha: 0, y: 40 });
-    ScrollTrigger.batch(items, {
+    // そのページにあるものだけ(無いものを渡すと、GSAP がコンソールに警告を出すため)
+    const items = gsap.utils.toArray('.profile__text > *, .profile__head .btn, .links__list li, .contact__lead, .contact__mail, .page-hero__lead, .work-item__body > *');
+    if (items.length) gsap.set(items, { autoAlpha: 0, y: 40 });
+    if (items.length) ScrollTrigger.batch(items, {
       start: 'top 90%',
       once: true,
       // 出し終えたら GSAP の指定を外す(ボタンの押したときの縮みなど、CSS の動きを邪魔しないように)
@@ -300,7 +301,8 @@ export function initMotion() {
 
   // 動きを減らす設定の人: 動き(移動)はなくし、ふわっと出るだけにする
   mm.add('(prefers-reduced-motion: reduce)', () => {
-    const items = '.heading, .profile__text > *, .links__list li, .contact__lead, .contact__mail, .work-item';
+    const items = gsap.utils.toArray('.heading, .profile__text > *, .links__list li, .contact__lead, .contact__mail, .work-item');
+    if (!items.length) return;
     gsap.set(items, { opacity: 0 });
     ScrollTrigger.batch(items, {
       start: 'top 90%',
