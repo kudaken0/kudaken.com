@@ -4,14 +4,16 @@
 import { Renderer, Camera, Transform, Program, Mesh, Geometry, Plane, Texture, Orbit, Raycast, Vec3 } from 'ogl';
 
 // ---------- K のロゴ(サイトのロゴと同じ座標を、厚みのある形にする) ----------
-const K_PARTS = [
-  { pts: [[160, 100], [214, 100], [214, 407], [160, 407]], blue: 0, z: 0 },
-  { pts: [[313, 100], [390, 100], [255, 235], [178, 235]], blue: 0, z: 0 },
-  // 青い帯は白い部分と同じ厚みで、少しだけ手前に出す(重なる面がちらつかないように)
-  { pts: [[159, 145], [411, 397], [325, 397], [159, 231]], blue: 1, z: 0.07 },
-];
 const K_SCALE = 0.009; // ロゴの座標 → 空間の大きさ(高さが約 2.8)
 const K_DEPTH = 0.42;
+const K_PARTS = [
+  { pts: [[160, 100], [214, 100], [214, 407], [160, 407]], blue: 0, z: 0 },
+  // 斜めの腕は、下の端を青い帯の中まで伸ばす(平らに切ると、帯とのあいだに欠けができる)
+  { pts: [[313, 100], [390, 100], [249, 241], [172, 241]], blue: 0, z: 0 },
+  // 青い帯は白い部分より少し厚くし、前にも後ろにも同じだけ突き抜けさせる
+  // (同じ厚みだと重なる面がちらつく。前だけ出すと、後ろから見たときに形が違った)
+  { pts: [[159, 145], [411, 397], [325, 397], [159, 231]], blue: 1, z: 0, depth: K_DEPTH + 0.14 },
+];
 
 function kGeometry(gl) {
   const position = [], normal = [], grad = [], blue = [];
@@ -23,7 +25,8 @@ function kGeometry(gl) {
     let area = 0;
     pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; area += a.x * b.y - b.x * a.y; });
     if (area < 0) pts = pts.reverse();
-    const zf = part.z + K_DEPTH / 2, zb = part.z - K_DEPTH / 2;
+    const depth = part.depth || K_DEPTH;
+    const zf = part.z + depth / 2, zb = part.z - depth / 2;
     for (let i = 1; i + 1 < pts.length; i++) {
       for (const p of [pts[0], pts[i], pts[i + 1]]) push([p.x, p.y, zf], [0, 0, 1], p.g, part.blue);
       for (const p of [pts[0], pts[i + 1], pts[i]]) push([p.x, p.y, zb], [0, 0, -1], p.g, part.blue);
