@@ -20,8 +20,9 @@ interface Props {
   noindex?: boolean;       // 本番でも検索に出さないページ(送信後のページなど)
 }
 const { title, description, ogDescription, path = '/', bodyClass = '', home = false, current, bare = false, footer = true, noindex = false } = Astro.props;
-// テスト用サイトのあいだは、全ページを検索に出さない(本番に出すときに false にする)
-const testSite = true;
+// テスト用サイト(test-kudaken)に出すビルドでは、全ページを検索に出さない。
+// wrangler.jsonc のビルドで TEST_SITE=1 を付けている。本番のビルド(GitHub Actions)には付けない
+const testSite = process.env.TEST_SITE === '1';
 const url = new URL(path, 'https://kudaken.com').href;
 ---
 <!DOCTYPE html>

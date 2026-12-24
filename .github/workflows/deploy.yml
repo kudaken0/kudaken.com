@@ -24,6 +24,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # 新しいサイト(renewal/ の Astro)をビルドして、renewal/dist/ をサーバーへ送る
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: renewal/package-lock.json
+
+      - name: Build site
+        working-directory: renewal
+        run: |
+          npm ci
+          npm run build
+
       - name: Set up SSH key
         run: |
           mkdir -p ~/.ssh
@@ -35,6 +49,9 @@ jobs:
         run: |
           rsync -avzc \
             --exclude='.DS_Store' \
+            --exclude='_headers' \
+            --exclude='_redirects' \
+            --exclude='.assetsignore' \
             -e "ssh -p $SSH_PORT -o StrictHostKeyChecking=no" \
-            ./main/ \
+            ./renewal/dist/ \
             "$SSH_USERNAME@$SSH_HOST:$DEPLOY_PATH/"
